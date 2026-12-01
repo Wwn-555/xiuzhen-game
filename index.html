@@ -1,0 +1,2820 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>像素修真 · 宗门系统版 v3.3</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:#1e1e1e;display:flex;justify-content:center;align-items:center;min-height:100vh;font-family:"Courier New",Courier,monospace;color:#333; overflow:hidden;}
+
+  .phone{width:375px;height:min(667px,100vh);background:#f4f4f4;position:relative;overflow:hidden;display:flex;flex-direction:column;border:1px solid #555; box-shadow: 0 0 20px rgba(0,0,0,0.5);}
+
+  /* 顶部资源栏 */
+  .topbar{height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:11px;color:#666;border-bottom:1px dashed #bbb;flex:none; background: #fff; z-index: 10;}
+  .topbar span{display:flex;gap:4px;align-items:center}
+  .dot{width:8px;height:8px;background:#aaa;border-radius:50%}
+  .dot.contrib { background: #ff9800;} /* 贡献橙色 */
+
+  /* ================= 主界面舞台 ================= */
+  .stage{flex:1;position:relative;overflow:hidden; background: #f4f4f4;}
+
+  .top-nav {
+    position: absolute; top: 15px; left: 0; right: 0; 
+    display: flex; justify-content: space-around; padding: 0 20px; z-index: 10;
+  }
+  .top-nav button {
+    background: transparent; border: 2px solid #555; color: #444;
+    font-size: 16px; font-weight: bold; font-family: inherit; 
+    padding: 4px 12px; border-radius: 2px; cursor: pointer; letter-spacing: 2px; transition: all 0.2s;
+  }
+  .top-nav button:active { background: #e0e0e0; }
+
+  .avatarZone{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:160px;height:170px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;}
+  .avatar{position:relative;width:64px;height:72px;animation:breathe 3.2s ease-in-out infinite}
+  .avatar .head{width:24px;height:24px;background:#8a8a8a;margin:0 auto;border-radius:3px}
+  .avatar .body{width:32px;height:26px;background:#7a7a7a;margin:2px auto 0;border-radius:3px}
+  .avatar .legs{width:56px;height:14px;background:#6a6a6a;margin:2px auto 0;border-radius:8px 8px 3px 3px}
+  .cushion{width:84px;height:12px;background:#cfcfcf;border-radius:50%;margin-top:2px;border:1px dashed #b5b5b5}
+  @keyframes breathe{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-2px) scaleY(1.03)}}
+
+  .rate-display {
+    position: absolute; left: 50%; transform: translateX(-50%); top: 51%;
+    font-size: 13px; color: #3a5f50; font-weight: bold;
+    background: rgba(244, 244, 244, 0.8); padding: 2px 10px;
+    border-radius: 12px; border: 1px solid #d0d0d0; letter-spacing: 1px;
+  }
+
+  .center-break-btn {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    bottom: 140px; width: 160px; height: 44px;
+    background: #eee; color: #aaa; border: 2px dashed #ccc;
+    font-size: 18px; font-weight: bold; letter-spacing: 2px; font-family: inherit;
+    border-radius: 4px; cursor: not-allowed; transition: all 0.3s; z-index: 5;
+  }
+  .center-break-btn.ready {
+    background: #3a5f50; color: #e5c158; border: 2px solid #3a5f50; border-style: solid;
+    cursor: pointer; animation: pulseGold 1.5s infinite;
+  }
+  @keyframes pulseGold{
+    0%,100%{transform:translateX(-50%) scale(1); box-shadow: 0 0 0 0 rgba(58,95,80,0.4);}
+    50%{transform:translateX(-50%) scale(1.03); box-shadow: 0 0 10px 0 rgba(58,95,80,0.6);}
+  }
+
+  .panel-bottom {
+    position: absolute; left: 0; right: 0; bottom: 60px; text-align: center;
+    background: linear-gradient(to top, #f4f4f4 80%, transparent);
+    padding-bottom: 10px; z-index: 5;
+  }
+  .realm{font-size:13px;color:#555;letter-spacing:2px;margin-bottom:6px}
+  .bar{height:10px; background:#e0e0e0; border:1px solid #c0c0c0; border-radius:5px; overflow:hidden; margin: 0 30px;}
+  .fill{height:100%;width:0%;background:#4a6a5a;transition:width .25s ease}
+  .nums{font-size:10px;color:#999;margin:4px 0 8px}
+
+  .bottom-nav {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 60px;
+    display: flex; background: #fff; border-top: 1px solid #ccc; z-index: 10;
+  }
+  .bottom-nav button {
+    flex: 1; background: transparent; border: none; font-family: inherit;
+    font-size: 14px; font-weight: bold; color: #555; cursor: pointer;
+    border-right: 1px solid #eee; letter-spacing: 1px;
+  }
+  .bottom-nav button:last-child { border-right: none; }
+  .bottom-nav button:active { background: #f0f0f0; }
+
+  /* ================= 弹窗系统 ================= */
+  #floatLayer{position:absolute;inset:0;pointer-events:none;z-index:100}
+  .float{position:absolute;font-size:14px; font-weight:bold; color:#666; animation:floatUp 1s ease-out forwards; text-shadow: 0 1px 2px rgba(255,255,255,0.8);}
+  @keyframes floatUp{to{transform:translateY(-44px);opacity:0}}
+  #toast{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);background:rgba(40,40,40,.85);color:#fff;font-size:12px;padding:8px 16px;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:110}
+  #toast.show{opacity:1}
+
+  .modal-overlay{position:absolute;inset:0;background:rgba(0,0,0,0.5);z-index:80;display:none;align-items:center;justify-content:center;padding:15px;}
+  .modal-overlay.active{display:flex;}
+  .modal-box{background:#fdfdfd;width:100%;border-radius:8px;padding:15px;border:1px solid #888; box-shadow:0 10px 25px rgba(0,0,0,0.3); max-height:85%; display:flex; flex-direction:column;}
+  .modal-title{font-size:16px;font-weight:bold;margin-bottom:15px;text-align:center;color:#333; letter-spacing: 2px;}
+  .modal-content{font-size:13px;color:#555;line-height:1.6;overflow-y:auto;margin-bottom:10px; flex:1;}
+  .modal-btn{width:100%;height:38px;border:none;background:#3a5f50;color:#fff;font-size:14px;border-radius:4px;cursor:pointer;font-family:inherit; flex:none; letter-spacing: 2px;}
+  
+  .action-btn { background: #3a5f50; color: #fff; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 13px; }
+  .action-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+  /* --- 人物 & 背包等 --- */
+  .char-layout { display: flex; gap: 5px; align-items: stretch; justify-content: center;}
+  .paper-doll { width: 200px; height: 260px; border: 1px solid #ddd; border-radius: 8px; position: relative; background: #fafafa; display: flex; align-items: center; justify-content: center; margin: 0 auto;}
+  .char-silhouette { width: 70px; height: 150px; background: #d4d4d4; border-radius: 35px 35px 10px 10px; position: relative; opacity: 0.8;}
+  .char-silhouette::before { content: ''; position: absolute; top: -28px; left: 17px; width: 36px; height: 36px; background: #d4d4d4; border-radius: 50%; }
+  
+  .equip-slot { position: absolute; width: 44px; height: 44px; border: 1px dashed #bbb; border-radius: 6px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 9px; color: #888; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05); cursor: pointer; transition: all 0.2s; padding: 2px; font-weight: bold; z-index: 2;}
+  .equip-slot.has-item { border-style: solid; border-color: #3a5f50; background: #f0f7f4; color: #2e7d32;}
+  .equip-slot span { font-size: 8px; opacity: 0.8; margin-top: 2px;}
+  
+  .slot-weapon { top: 20px; left: -10px; }
+  .slot-armor { top: 108px; left: -10px; }
+  .slot-shoes { top: 196px; left: -10px; }
+  .slot-head { top: 20px; right: -10px; }
+  .slot-necklace { top: 108px; right: -10px; }
+  .slot-ring { top: 196px; right: -10px; }
+
+  .stats-panel { width: 110px; display: flex; flex-direction: column; gap: 6px; justify-content: center;}
+  .stat-row { display: flex; justify-content: space-between; border-bottom: 1px dashed #eee; padding-bottom: 4px; font-size: 11px; align-items: center;}
+  .stat-label { color: #888; }
+  .stat-val { color: #333; font-weight: bold; font-size: 13px;}
+  .stat-add { color: #4a6a5a; font-size: 9px;}
+  .power-box { text-align: center; border: 1px solid #d4af37; background: #fcfbf5; padding: 6px; border-radius: 4px; margin-bottom: 5px;}
+  .power-box .lbl { font-size: 10px; color: #b8860b;}
+  .power-box .val { font-size: 18px; color: #b8860b; font-weight: bold;}
+
+  .bag-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .bag-slot { border: 1px solid #ccc; height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; color: #555; cursor: pointer; border-radius: 4px; background: #fff; text-align: center; padding:2px;}
+  .bag-slot .lbl { font-size: 9px; color: #999; margin-top: 2px;}
+  .skill-list { display: flex; flex-direction: column; gap: 8px;}
+  .skill-item { border: 1px solid #ddd; padding: 8px; border-radius: 4px; background: #fafafa;}
+  .skill-name { font-size: 13px; color: #333; font-weight: bold;}
+  .skill-desc { font-size: 11px; color: #888; margin-top: 4px;}
+
+  /* ================= 统一浅色底层 ================= */
+  .overlay-screen {position: absolute; inset: 0; background: #f4f4f4; z-index: 50; display: none; flex-direction: column;}
+  .overlay-screen.active { display: flex; }
+  .screen-header {height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 14px; color: #333; border-bottom: 1px solid #ddd; background: #fff; z-index: 10; flex: none;}
+  .back-btn { cursor: pointer; padding: 4px; font-size: 14px; color: #333; }
+
+  /* 巡逻按钮 */
+  .patrol-btn {
+    background: #eee; border: 1px solid #ccc; color: #555;
+    padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer;
+    transition: all 0.2s; font-family: inherit;
+  }
+  .patrol-btn.active { background: #3a5f50; color: #fff; border-color: #3a5f50; }
+
+  /* ================= 宗门界面 ================= */
+  .sect-scene { flex: 1; position: relative; background: #f9f6f0; background-image: radial-gradient(circle at 50% 0%, #fff 0%, #e8e0d5 100%); overflow: hidden; }
+  .sect-object { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.2s; }
+  .sect-object:active { transform: translateX(-50%) scale(0.95); }   /* 保留内联居中位移，点击时不偏移 */
+  .sect-label { margin-top: 10px; font-size: 13px; font-weight: bold; color: #5c432d; background: rgba(255,255,255,0.9); padding: 2px 8px; border-radius: 4px; border: 1px solid #d4c4b0; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+
+  .obj-main { left: 50%; top: 20%; transform: translateX(-50%); }
+  .sect-hall { width: 100px; height: 70px; background: #8b5a2b; border-radius: 8px; position: relative; box-shadow: 0 10px 20px rgba(0,0,0,0.2); border: 2px solid #5c3a21;}
+  .sect-hall::before { content: ''; position: absolute; top: -20px; left: -10px; width: 120px; height: 30px; background: #a0522d; clip-path: polygon(10% 100%, 50% 0, 90% 100%); }
+
+  .obj-left { left: 15%; bottom: 25%; }
+  .obj-right { right: 15%; bottom: 25%; }
+  .sect-build { width: 60px; height: 60px; background: #d4c4b0; border-radius: 6px; border: 2px solid #8b5a2b; }
+  
+  /* 宗门任务面板 */
+  .quest-box { background: #fff; border: 1px solid #ddd; padding: 12px; border-radius: 6px; margin-bottom: 10px; }
+  .quest-title { font-weight: bold; color: #d55; margin-bottom: 5px;}
+  
+  /* ================= 洞府界面 ================= */
+  .cave-scene { flex: 1; position: relative; background: #f4f4f4; background-image: radial-gradient(circle at 50% 50%, #ffffff 0%, #ececec 100%); overflow: hidden; }
+  .cave-object { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.2s; }
+  .cave-object:active { transform: scale(0.95); }
+  .cave-label { margin-top: 10px; font-size: 13px; font-weight: bold; color: #444; background: rgba(255,255,255,0.9); padding: 2px 8px; border-radius: 4px; border: 1px solid #ccc; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+  .cave-badge { position: absolute; top: -10px; right: -10px; background: #d55; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 10px; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+
+  .obj-alchemy { left: 15%; bottom: 15%; }
+  .furnace { width: 60px; height: 60px; background: #8b7d6b; border: 2px solid #6b5c4c; border-radius: 10px 10px 30px 30px; position: relative; box-shadow: inset 0 -10px 20px rgba(0,0,0,0.2), 0 5px 15px rgba(0,0,0,0.1); }
+  .furnace::before { content: ''; position: absolute; top: -10px; left: 15px; width: 26px; height: 10px; background: #6b5c4c; border: 2px solid #4a3c2d; border-radius: 5px 5px 0 0; }
+  .furnace-fire { position: absolute; bottom: -5px; left: 20px; width: 16px; height: 16px; background: #ff8c00; border-radius: 50%; filter: blur(4px); opacity: 0.8; animation: firePulse 1s infinite alternate; }
+  @keyframes firePulse { from { transform: scale(0.8); opacity: 0.6; } to { transform: scale(1.2); opacity: 1; } }
+
+  .obj-array { left: 50%; top: 25%; transform: translateX(-50%); }
+  .obj-array:active { transform: translateX(-50%) scale(0.95); }   /* 保留居中，修掉点击时偏移 */
+  .array-circle { width: 120px; height: 120px; border-radius: 50%; border: 2px dashed #3a5f50; box-shadow: 0 0 15px rgba(58,95,80,0.2); position: relative; display: flex; align-items: center; justify-content: center; animation: spin 10s linear infinite; }
+  .array-inner { width: 80px; height: 80px; border-radius: 50%; border: 1px solid #3a5f50; }
+  .array-center { position: absolute; width: 20px; height: 20px; background: #3a5f50; border-radius: 50%; box-shadow: 0 0 10px #3a5f50; animation: pulseGlow 2s infinite alternate; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulseGlow { from { opacity: 0.5; transform: scale(0.8); } to { opacity: 1; transform: scale(1.2); } }
+
+  .obj-farm { right: 10%; bottom: 20%; }
+  .farm-grid { width: 100px; height: 80px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: #e6d8c3; padding: 6px; border-radius: 6px; border: 2px solid #bba88d; transform: perspective(100px) rotateX(20deg); box-shadow: 0 10px 15px rgba(0,0,0,0.05); }
+  .farm-plant { background: #a5b8a1; border-radius: 2px; position: relative; }
+  .farm-plant::after { content: '🌱'; position: absolute; top: -10px; left: 0; font-size: 12px; }
+
+  /* ================= MUD 地图界面 ================= */
+  .mud-canvas {flex: 1; position: relative; overflow: hidden; display: flex; justify-content: center; align-items: center; background: #f4f4f4;}
+  .map-inner {position: relative; width: 360px; height: 280px; transform: translateY(-20px); }
+  
+  #mudSvg {position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;}
+  .mud-line.locked { stroke: #ccc; stroke-width: 1.5; stroke-dasharray: 4 4; }
+  .mud-line.unlocked { stroke: #999; stroke-width: 1.5; }
+  
+  .mud-room {position: absolute; width: 70px; height: 30px; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #555; cursor: default; z-index: 2; transform: translate(-50%, -50%); white-space: nowrap; transition: color 0.2s;}
+  .mud-room.explored { color: #999; }
+  .mud-room.adjacent { color: #333; cursor: pointer; font-weight: bold; }
+  .mud-room.current {border: 2px solid #3a5f50; color: #3a5f50; border-radius: 2px; background: rgba(58,95,80,0.05); font-weight: bold; font-size: 14px; z-index: 3;}
+  
+  .quest-tracker { background: #fdfae8; border-bottom: 1px solid #e8dcb8; color: #8b6508; font-size: 12px; padding: 6px 16px; text-align: center; font-weight: bold; flex: none; z-index: 5; }
+
+  .mud-items {padding: 10px 16px; border-top: 1px dashed #ddd; display: flex; align-items: center; gap: 12px; background: #fff; flex: none;}
+  .mud-items-label {font-size: 13px; color: #666; flex: none;}
+  .mud-items-list {display: flex; gap: 8px; flex-wrap: wrap; flex: 1;}
+  .mud-item-btn {background: #f0f0f0; border: 1px solid #ccc; color: #333; padding: 4px 10px; font-size: 12px; cursor: pointer; border-radius: 2px; font-family: inherit;}
+  .mud-item-btn:active { background: #e0e0e0; }
+  .mud-item-btn:disabled { background: #f9f9f9; color: #aaa; cursor: not-allowed; border-color: #eee; }
+  
+  .mud-log {height: 140px; background: #fafafa; padding: 10px 16px; font-size: 12px; overflow-y: auto; border-top: 1px solid #eee; color: #555; line-height: 1.6; flex: none;}
+  .mud-log .highlight { color: #333; font-weight: bold;}
+  .mud-log .clickable { color: #3a5f50; cursor: pointer; text-decoration: underline; font-weight: bold;}
+
+  /* ================= 战斗界面 ================= */
+  .combat-stage {flex: 1; display: flex; align-items: center; justify-content: space-around; position: relative; padding: 20px; background: #f4f4f4;}
+  .fighter { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100px;}
+  .fighter.enemy { transform: scaleX(-1); }
+  .fighter.enemy .char-name, .fighter.enemy .hp-bar { transform: scaleX(-1); }
+  
+  .hp-bar { width: 80px; height: 8px; background: #ddd; border: 1px solid #bbb; border-radius: 4px; overflow: hidden; }
+  .hp-fill { height: 100%; background: #4a6a5a; transition: width .2s; }
+  .enemy .hp-fill { background: #a88c72; } 
+  
+  .char-box { width: 50px; height: 60px; background: #888; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 16px; border-radius: 4px; }
+  .enemy-box { background: #888; width: 60px; height: 50px; border-radius: 50% 50% 10% 10%; }
+  .char-name { font-size: 12px; color: #555; }
+  .vs-text { position: absolute; font-size: 20px; color: #ccc; font-weight: bold; font-style: italic; }
+  
+  @keyframes dashRight { 0% { transform: translateX(0); } 50% { transform: translateX(30px); } 100% { transform: translateX(0); } }
+  @keyframes dashLeft { 0% { transform: translateX(0); } 50% { transform: translateX(-30px); } 100% { transform: translateX(0); } }
+  .fighter.player.attacking .char-box { animation: dashRight 0.25s ease; }
+  .fighter.enemy.attacking .enemy-box { animation: dashLeft 0.25s ease; }
+  
+  @keyframes shake {
+    0% { transform: translate(1px, 1px) rotate(0deg); }
+    10% { transform: translate(-1px, -2px) rotate(-1deg); }
+    20% { transform: translate(-3px, 0px) rotate(1deg); }
+    30% { transform: translate(3px, 2px) rotate(0deg); }
+    40% { transform: translate(1px, -1px) rotate(1deg); }
+    50% { transform: translate(-1px, 2px) rotate(-1deg); }
+    60% { transform: translate(-3px, 1px) rotate(0deg); }
+    70% { transform: translate(3px, 1px) rotate(-1deg); }
+    80% { transform: translate(-1px, -1px) rotate(1deg); }
+    90% { transform: translate(1px, 2px) rotate(0deg); }
+    100% { transform: translate(1px, -2px) rotate(-1deg); }
+  }
+  .char-box.hurt { animation: shake 0.3s; background: #c66 !important; }
+  .enemy-box.hurt { animation: shake 0.3s; background: #c66 !important; }
+
+  .combat-log {height: 100px; background: #eaeaea; padding: 10px; font-size: 11px; color: #555; overflow-y: auto; border-top: 1px dashed #bbb; line-height: 1.6;}
+
+  /* 战斗设置底栏 */
+  .combat-footer {
+    height: 40px; background: #fff; border-top: 1px solid #eee;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+    flex: none;
+  }
+  .speed-btn {
+    background: #f4f4f4; border: 1px solid #ccc; padding: 2px 10px; border-radius: 12px;
+    font-size: 12px; color: #555; cursor: pointer; font-weight: bold; display: flex; gap: 5px;
+  }
+  .speed-btn.active { background: #3a5f50; color: #fff; border-color: #3a5f50;}
+  .auto-heal-label { font-size: 12px; color: #666; display: flex; align-items: center; gap: 4px;}
+
+  /* 环境特效 */
+  .poison-overlay {
+    position: absolute; inset: 0; background: radial-gradient(circle, rgba(156,39,176,0.1) 0%, rgba(156,39,176,0.3) 100%);
+    pointer-events: none; z-index: 5; display: none;
+  }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="topbar">
+    <span><i class="dot"></i>灵石 <b id="stone">100</b></span>
+    <span id="topTimeLife">⏳ <b id="topCal">1年1月</b> · <b id="topLife">16/80</b>岁</span>
+    <span style="display:none;" id="contribBox"><i class="dot contrib"></i>贡献 <b id="contrib">0</b></span>
+    <span style="display:flex;gap:6px;align-items:center;">
+      <button id="btn-guide" onclick="openGuide()" style="font-size:11px;padding:2px 8px;background:#eef4ff;border:1px solid #9ab;border-radius:4px;color:#4a6a9a;font-family:inherit;cursor:pointer;">指引</button>
+      <button id="btn-test-panel" onclick="openTestPanel()" style="font-size:11px;padding:2px 8px;background:#eee;border:1px solid #bbb;border-radius:4px;color:#666;font-family:inherit;cursor:pointer;">测</button>
+    </span>
+  </div>
+
+  <!-- 主界面 -->
+  <div class="stage" id="mainStage">
+    <div class="top-nav">
+      <button id="btn-ui-char">人物</button>
+      <button id="btn-ui-skill">功法</button>
+      <button id="btn-ui-bag">背包</button>
+    </div>
+
+
+    <div class="avatarZone">
+      <div class="avatar" id="avatarImg"><div class="head"></div><div class="body"></div><div class="legs"></div></div>
+      <div class="cushion"></div>
+    </div>
+
+    <div class="rate-display" id="rate-display">修为速度: 2.0 /秒</div>
+    <div id="stat-strip" style="position:absolute; left:50%; transform:translateX(-50%); top:56%; font-size:11px; color:#8a8a8a; text-align:center; line-height:1.5; white-space:nowrap;"></div>
+
+    <button class="center-break-btn" id="btn-break" disabled>突 破</button>
+
+    <div class="panel-bottom">
+      <div class="realm" id="realm">炼气一层</div>
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <div class="nums" id="nums">0 / 60</div>
+    </div>
+
+    <div class="bottom-nav">
+      <button id="btn-open-sect" style="color:#8b5a2b; position:relative;">宗 门<span id="dot-sect" style="display:none;"></span></button>
+      <button id="btn-open-cave" style="position:relative;">洞 府<span id="dot-cave" style="display:none;"></span></button>
+      <button id="btn-open-map" style="position:relative;">历 练<span id="dot-map" style="display:none;"></span></button>
+    </div>
+  </div>
+
+  <!-- ================= 宗门界面 ================= -->
+  <div class="overlay-screen" id="sectScreen">
+    <div class="screen-header" style="background:#f9f6f0;">
+      <span class="back-btn" id="btn-sect-back">&lt; 离开</span>
+      <span style="color:#8b5a2b; font-weight:bold;">青云宗</span>
+      <span style="width: 50px;"></span>
+    </div>
+    
+    <div class="sect-scene">
+      <!-- 宗门大殿：居顶正中（主殿） -->
+      <div class="sect-object" style="left:50%; top:7%; transform:translateX(-50%);" onclick="openSectHall()">
+        <div class="sect-hall" style="width:96px;height:66px;background:#9b6b3a;border-color:#6b4423;"></div>
+        <div class="sect-label">宗门大殿</div>
+      </div>
+
+      <!-- 任务大殿：第二排正中 -->
+      <div class="sect-object" style="left:50%; top:33%; transform:translateX(-50%);" onclick="openSectQuest()">
+        <div class="sect-hall" style="width:96px;height:66px;"></div>
+        <div class="sect-label">任务大殿</div>
+      </div>
+
+      <!-- 中排左右对称：藏经阁 / 灵兽园 -->
+      <div class="sect-object" style="left:22%; top:58%; transform:translateX(-50%);" onclick="openSectSkill()">
+        <div class="sect-build" style="background:#e6e6fa; border-color:#9370db;"></div>
+        <div class="sect-label">藏经阁</div>
+      </div>
+
+      <div class="sect-object" style="left:78%; top:58%; transform:translateX(-50%);" onclick="openSectBeast()">
+        <div class="sect-build" style="background:#e0f8e0; border-color:#3cb371;"></div>
+        <div class="sect-label">灵兽园</div>
+      </div>
+
+      <!-- 底排正中：杂役堂 -->
+      <div class="sect-object" style="left:50%; bottom:8%; transform:translateX(-50%);" onclick="openServantHall()">
+        <div class="sect-build" style="background:#fdf3d8; border-color:#d4a017;"></div>
+        <div class="sect-label">杂役堂</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 洞府界面 ================= -->
+  <div class="overlay-screen" id="caveScreen">
+    <div class="screen-header">
+      <span class="back-btn" id="btn-cave-back">&lt; 离开</span>
+      <span style="color:#333; font-weight:bold;">洞府</span>
+      <span style="width: 50px;"></span>
+    </div>
+    
+    <div class="cave-scene">
+      <div class="cave-object obj-alchemy" onclick="openAlchemy()">
+        <div class="furnace"><div class="furnace-fire"></div></div>
+        <div class="cave-label">炼丹房</div>
+        <div class="cave-badge" id="badge-pill" style="display:none;">可炼丹</div>
+      </div>
+
+      <div class="cave-object obj-array" onclick="openArray()">
+        <div class="array-circle"><div class="array-inner"></div></div>
+        <div class="array-center"></div>
+        <div class="cave-label">聚灵阵 Lv.<span id="array-lvl-txt">1</span></div>
+      </div>
+
+      <div class="cave-object obj-farm" onclick="openFarm()">
+        <div class="farm-grid">
+          <div class="farm-plant"></div><div class="farm-plant"></div><div class="farm-plant"></div>
+          <div class="farm-plant"></div><div class="farm-plant"></div><div class="farm-plant"></div>
+        </div>
+        <div class="cave-label">灵田</div>
+        <div class="cave-badge" id="badge-herb" style="display:none;">可收获</div>
+      </div>
+
+      <div class="cave-object" style="right:10%; top:20%;" onclick="openMine()">
+        <div class="sect-build" style="background:#b0b6bd; border-color:#5b6169;"></div>
+        <div class="cave-label">矿洞</div>
+      </div>
+
+      <div class="cave-object" style="left:10%; top:18%;" onclick="openServantRoom()">
+        <div class="sect-build" style="background:#f0e6cf; border-color:#b5894a;"></div>
+        <div class="cave-label">仆役房</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 剧情历练地图 ================= -->
+  <div class="overlay-screen" id="mapScreen">
+    <div class="screen-header">
+      <span class="back-btn" id="btn-map-back">&lt; 离开</span>
+      <span style="color:#333; font-weight:bold;" id="mapTitle">清风山</span>
+      <button class="patrol-btn" id="btn-patrol">自动巡逻：关</button>
+    </div>
+    
+    <div class="quest-tracker" id="questText">当前目标：调查山门。</div>
+
+    <div class="mud-canvas">
+      <div class="map-inner" id="mapInner"><svg id="mudSvg"></svg></div>
+    </div>
+
+    <div class="mud-items" style="padding:6px 16px; gap:8px;">
+      <button class="mud-item-btn" id="btn-map-sweep" onclick="toggleSweep()" style="flex:1;">一键挂机刷图：关</button>
+      <button class="mud-item-btn" onclick="switchMap()" style="flex:1;">切换地图</button>
+    </div>
+    
+    <div class="mud-items" id="mudItems" style="display:none;">
+      <div class="mud-items-label">这里有：</div>
+      <div class="mud-items-list" id="mudItemsList"></div>
+    </div>
+    
+    <div class="mud-log" id="mudLog"></div>
+  </div>
+
+  <!-- ================= 战斗界面 ================= -->
+  <div class="overlay-screen" id="combatScreen">
+    <div class="poison-overlay" id="poisonOverlay"></div>
+    <div class="screen-header">
+      <span class="back-btn" id="btn-combat-back">&lt; 撤退</span>
+      <span id="combatTitle">迎战</span>
+      <span style="width: 50px;"></span>
+    </div>
+    <div class="combat-stage">
+      <div class="fighter player" id="playerFighter">
+        <div class="hp-bar"><div class="hp-fill" id="playerHp" style="width: 100%"></div></div>
+        <div class="char-box" id="playerBox">我</div>
+        <div class="char-name" id="playerRealm">炼气一层</div>
+      </div>
+      <div class="vs-text">VS</div>
+      <div class="fighter enemy" id="enemyFighter">
+        <div class="hp-bar"><div class="hp-fill" id="enemyHp" style="width: 100%"></div></div>
+        <div class="char-box enemy-box" id="enemyBox">敌</div>
+        <div class="char-name" id="enemyName">野狼</div>
+      </div>
+    </div>
+    <div class="combat-log" id="combatLog"></div>
+    
+    <!-- 战斗加速与自动吃药 -->
+    <div class="combat-footer">
+      <label class="auto-heal-label">
+        <input type="checkbox" id="chk-auto-heal" checked> 自动吃药
+      </label>
+      <button class="speed-btn" id="btn-speed">速度: 1x</button>
+    </div>
+  </div>
+
+  <!-- 通用弹窗 -->
+  <div class="modal-overlay" id="globalModal">
+    <div class="modal-box">
+      <div class="modal-title" id="modalTitle">提示</div>
+      <div class="modal-content" id="modalContent"></div>
+      <button class="modal-btn" id="modalBtn">确认</button>
+    </div>
+  </div>
+
+  <div id="floatLayer"></div>
+  <div id="toast"></div>
+</div>
+
+<script>
+window.onerror = function(msg, url, line) { alert("运行出错，请重试。\n错误信息: " + msg + "\n行数: " + line); };
+
+/* ================= 核心数据 ================= */
+const state = { 
+  level: 1, exp: 0, rate: 2, stone: 100, jade: 5, 
+  herbs: 0, pills: 0, contrib: 0,
+  hasToken: false, 
+  questStep: 0, 
+  farmReady: 0, 
+  arrayLevel: 1, 
+  backpack: [], 
+  equipments: { weapon: null, head: null, armor: null, shoes: null, necklace: null, ring: null },
+  skills: [],
+  mainSkill: null,   // 主修功法名（提供被动修炼加成）
+  seeds: {},        // 灵田杂交：种子对象（预留，本步先不接线）
+  minerals: 0,      // 挖矿累计（旧字段保留）
+  stones: 0,        // 强化石（分解装备 / 挖矿获得，强化装备消耗）
+  lastMine: 0,      // 挖矿冷却时间戳（旧字段保留）
+  mats: {},         // 材料库存（灵草走 state.herbs，其余存这里）：{id:数量}
+  pillBag: {},      // 除破境丹外的丹药库存：{heal,qi,marrow,tribulation}
+  pillBonus: { atk: 0, hp: 0 },   // 洗髓丹等永久加成
+  mineAcc: { xuantie: 0, lingjing: 0, zhusha: 0, lingye: 0 },   // 矿洞待收取
+  dailyQuest: { day: '', progress: { kill: 0, explore: 0, boss: 0 }, claimed: { kill: false, explore: false, boss: false } },  // 每日悬赏任务
+  servants: [],     // 仆人：[{id, name, tier, job}]，job 为 'farm'（灵田）或 'array'（聚灵阵）
+  servantSeq: 1,    // 仆人自增 id
+  sectQuestDone: 0, // 宗门杂务累计完成次数（统计用）
+  sectRank: 0,      // 宗门身份等级（0外门 1内门 2亲传 3长老），在宗门大殿花贡献晋升
+  guided: false,    // 是否已看过新手引导
+  lifespan: 80,     // 寿元上限（岁）
+  age: 16,          // 当前年龄（岁）
+  rebirth: 0,       // 转世次数（轮回），每世永久修炼速度 +10%
+  ageAcc: 0,        // 年龄累计进度（秒，满 900 秒 = 1 岁）
+  calYear: 1,       // 历法：第几年
+  calMonth: 1,      // 历法：第几月（1~12）
+  calAcc: 0         // 历法：本月累计秒（满 75 秒 = 1 月）
+};
+// 大境界 × 小境界（已实装：炼气→筑基→金丹→元婴→出窍，各 9 层）
+const BIG_REALMS = [
+  { name: '炼气', units: ['一','二','三','四','五','六','七','八','九'], need: [100,180,320,560,950,1500,2500,3800,5000], life: [3,6,10,15,21,28,36,45,80] },
+  { name: '筑基', units: ['一','二','三','四','五','六','七','八','九'], need: [15000,22000,32000,45000,60000,75000,90000,105000,120000], life: [30,40,50,60,70,85,100,120,300] },
+  { name: '金丹', units: ['一','二','三','四','五','六','七','八','九'], need: [300000,420000,560000,720000,900000,1100000,1400000,1800000,3000000], life: [100,130,170,220,280,350,430,520,1000] },
+  { name: '元婴', units: ['一','二','三','四','五','六','七','八','九'], need: [10000000,14000000,19000000,25000000,32000000,40000000,50000000,62000000,100000000], life: [300,400,520,660,820,1000,1200,1450,3000] },
+  { name: '出窍', units: ['一','二','三','四','五','六','七','八','九'], need: [300000000,420000000,560000000,720000000,900000000,1100000000,1400000000,1800000000,2000000000], life: [800,1000,1300,1600,2000,2500,3100,3800,8000] }
+];
+// 进入各大境界所需的突破丹（索引=大境界序号；炼气0无，筑基需筑基丹，金丹需结金丹，元婴需凝婴丹，出窍需养魂丹）
+const BIG_REALM_PILL = [null, 'zhuji', 'jiedan', 'ningying', 'yanghun'];
+const MAX_LEVEL = BIG_REALMS.reduce((s,b)=>s+b.need.length, 0);
+const _LEVEL_NEED = [], _LEVEL_NAME = [], _LEVEL_LIFE = [], _LEVEL_BIG = [];
+let _cum = 0;
+BIG_REALMS.forEach((b, bi) => {
+  b.need.forEach((nd, i) => {
+    _LEVEL_NEED.push(nd);
+    _LEVEL_NAME.push(b.name + b.units[i] + '层');
+    _LEVEL_LIFE.push(b.life[i]);
+    _LEVEL_BIG.push(bi);
+    _cum++;
+  });
+});
+function need(){ const lv = Math.max(1, Math.min(state.level, MAX_LEVEL)); return _LEVEL_NEED[lv - 1]; }
+function realmName(){ const lv = Math.max(1, Math.min(state.level, MAX_LEVEL)); return _LEVEL_NAME[lv - 1] || '炼气一层'; }
+// 是否为“大境界突破”（当前层是本大境界最后一层且还有下一大境界）
+function isBigBreak(level){ return level < MAX_LEVEL && _LEVEL_BIG[level - 1] !== _LEVEL_BIG[level]; }
+// 该层大境界突破所需的丹药 id（无则 null）
+function bigBreakPill(level){ return isBigBreak(level) ? BIG_REALM_PILL[_LEVEL_BIG[level]] : null; }
+// 该层的突破成功率（金丹起有失败率）
+function breakSuccessRate(level){ return (_LEVEL_BIG[Math.min(level, MAX_LEVEL) - 1] >= 2) ? 0.7 : 0.85; }
+// 中文大数格式：万/亿/兆/京/垓…
+function fmtBig(num){
+  num = Math.floor(num || 0);
+  if (num < 10000) return '' + num;
+  const units = [[1e16,'京'],[1e12,'兆'],[1e8,'亿'],[1e4,'万']];
+  for (const [v,u] of units) { if (num >= v) return (num / v).toFixed(2) + u; }
+  return '' + num;
+}
+
+/* ================= 材料表 & 丹药表（可扩展：加新丹药/材料只改这两张表） ================= */
+const MATS = [
+  { id: 'herb',       name: '灵草',     cat: '灵草',     src: '灵田' },
+  { id: 'lingzhi',    name: '灵芝',     cat: '灵草',     src: '灵田高级产出 / 药圃' },
+  { id: 'xuantie',    name: '玄铁',     cat: '矿石',     src: '挖矿（基础）' },
+  { id: 'lingjing',   name: '灵晶',     cat: '矿石',     src: '挖矿（稀有）' },
+  { id: 'zhusha',     name: '朱砂',     cat: '矿石',     src: '挖矿（辅料）' },
+  { id: 'shougu',     name: '兽骨',     cat: '妖兽材料', src: '普通怪掉落' },
+  { id: 'yaodan',     name: '妖丹',     cat: '妖兽材料', src: '精英 / 妖王掉落' },
+  { id: 'dunang',     name: '毒囊',     cat: '妖兽材料', src: '毒蜘蛛掉落' },
+  { id: 'qiannian',   name: '千年灵芝', cat: '天材地宝', src: '妖王 / 稀有房间 / 奇遇' },
+  { id: 'dujiehua',   name: '渡厄花',   cat: '天材地宝', src: '后山深处 / 谷主级' },
+  { id: 'lingye',     name: '灵液',     cat: '天材地宝', src: '妖王 / 挖矿极小概率' }
+];
+function matName(id){ const m = MATS.find(x => x.id === id); return m ? m.name : id; }
+function matQty(id){
+  if (id === 'herb') return state.herbs || 0;
+  return (state.mats && state.mats[id]) || 0;
+}
+function matAdd(id, n){
+  n = n || 0;
+  if (id === 'herb') { state.herbs = (state.herbs || 0) + n; return; }
+  state.mats = state.mats || {}; state.mats[id] = (state.mats[id] || 0) + n;
+}
+function matHas(recipe){ for (const k in recipe) if (matQty(k) < recipe[k]) return false; return true; }
+function matPay(recipe){ for (const k in recipe) { if (k === 'herb') state.herbs -= recipe[k]; else state.mats[k] -= recipe[k]; } }
+function recipeText(recipe){ return Object.keys(recipe).map(k => `${matName(k)}×${recipe[k]}`).join(' + '); }
+
+// 丹药表：cat 突破/疗伤/修为/永久/渡劫；use 突破/战斗自动/手动
+const PILLS = [
+  { id: 'breakthrough', name: '破境丹', cat: '突破',   recipe: { herb: 3 },                                                     effect: { type: 'breakthrough' },  use: 'breakthrough', desc: '突破时服用，必定突破成功。' },
+  { id: 'zhuji',        name: '筑基丹', cat: '突破',   recipe: { herb: 6, lingzhi: 3, xuantie: 5 },                            effect: { type: 'breakthrough' },  use: 'breakthrough', desc: '炼气九→筑基 大境界突破所需，必备。' },
+  { id: 'jiedan',       name: '结金丹', cat: '突破',   recipe: { herb: 12, lingzhi: 6, lingjing: 4, yaodan: 3 },               effect: { type: 'breakthrough' },  use: 'breakthrough', desc: '筑基九→金丹 大境界突破所需，必备。' },
+  { id: 'ningying',     name: '凝婴丹', cat: '突破',   recipe: { herb: 20, lingzhi: 10, lingjing: 8, yaodan: 6, qiannian: 2 },   effect: { type: 'breakthrough' },  use: 'breakthrough', desc: '金丹九→元婴 大境界突破所需（抗心魔），必备。' },
+  { id: 'yanghun',      name: '养魂丹', cat: '突破',   recipe: { herb: 30, lingzhi: 15, lingjing: 12, yaodan: 10, qiannian: 3, dujiehua: 2 }, effect: { type: 'breakthrough' }, use: 'breakthrough', desc: '元婴九→出窍 大境界突破所需（温养元神），必备。' },
+  { id: 'heal',         name: '疗伤丹', cat: '疗伤',   recipe: { herb: 2, shougu: 1 },                                         effect: { type: 'healFull' },      use: 'battle',       desc: '战斗中气血过低自动服用，气血回满。' },
+  { id: 'qi',           name: '聚气丹', cat: '修为',   recipe: { herb: 3, lingzhi: 1 },                                        effect: { type: 'expGain' },       use: 'manual',       desc: '手动服用，立即获得约当前突破所需 50% 的修为。' },
+  { id: 'marrow',       name: '洗髓丹', cat: '永久',   recipe: { lingzhi: 2, xuantie: 3, yaodan: 1 },                          effect: { type: 'permAtkHp', atk: 2, hp: 20 }, use: 'manual', desc: '手动服用，永久 攻击+2、气血上限+20。' },
+  { id: 'tribulation',  name: '渡劫丹', cat: '渡劫',   recipe: { qiannian: 1, lingjing: 2, dujiehua: 1 },                      effect: { type: 'tribulation' },   use: 'breakthrough', desc: '渡劫（大境界突破）时服用，失败也不损修为。' }
+];
+// 给 id!=='breakthrough' 的丹药隐式默认值（pillBag/pillQty 容错）
+function _pillDefaultBag(){ const o={}; PILLS.forEach(p=>{ if(p.id!=='breakthrough') o[p.id]=0; }); return o; }
+function pillObj(id){ return PILLS.find(p => p.id === id); }
+function pillQty(id){
+  if (id === 'breakthrough') return state.pills || 0;
+  return (state.pillBag && state.pillBag[id]) || 0;
+}
+function pillAdd(id, n){
+  n = n || 0;
+  if (id === 'breakthrough') { state.pills = (state.pills || 0) + n; return; }
+  state.pillBag = state.pillBag || {}; state.pillBag[id] = (state.pillBag[id] || 0) + n;
+}
+function pillUse1(id){
+  if (id === 'breakthrough') { state.pills -= 1; return; }
+  state.pillBag[id] -= 1;
+}
+
+// —— 测试用初始赠品：方便立即体验「强化 / 分解」，正式版删除这三行即可 ——
+state.stones = 50;
+state.backpack.push({ name: '精钢剑', atk: 15, type: 'weapon', level: 0 });
+state.backpack.push({ name: '玄铁甲', def: 10, type: 'armor', level: 0 });
+
+/* ================= 存档系统（整存 state，带新字段兜底） ================= */
+const SAVE_KEY = 'pixel-xiuzhen-save-v1';
+const _STATE_DEF = JSON.parse(JSON.stringify(state));   // 默认形态（用于读档补缺字段）
+// 存游戏数据；opts.stampTime 时同时刷新 lastSaveTime（仅周期存与关键操作时；关页时只存数据不刷时间戳，保留离线时长）
+function saveState(opts){
+  opts = opts || {};
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    if (opts.stampTime !== false) localStorage.setItem('lastSaveTime', Date.now());
+  } catch(e) {}
+}
+function loadState(){
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const o = JSON.parse(raw);
+    if (!o || typeof o !== 'object') return false;
+    for (const k in _STATE_DEF) { if (!(k in o)) o[k] = _STATE_DEF[k]; }   // 旧档缺字段兜底
+    Object.assign(state, o);
+    return true;
+  } catch(e) { return false; }
+}
+loadState();   // 启动即读档（无档则保留初始赠品）
+
+const $ = id => document.getElementById(id);
+const floatLayer = $('floatLayer'), toastEl = $('toast');
+
+/* ================= 寿元系统 ================= */
+const LIFESPAN_YEAR_SEC = 900;          // 现实 900 秒 = 游戏 1 岁（15 分钟/年）
+// 突破一层延寿：按境界表 _LEVEL_LIFE 查（炼气 3~45、炼气九→筑基 80、筑基 30~300）
+function breakLifeBonus(oldLevel){
+  const lv = Math.max(1, Math.min(oldLevel, MAX_LEVEL));
+  return _LEVEL_LIFE[lv - 1] || 3;
+}
+function getRealRate(){ return (state.rate + (state.arrayLevel - 1) * 1.5) * (1 + (state.rebirth || 0) * 0.1 + (typeof sectRankExpMul==='function'?sectRankExpMul():0) + skillCultMul()); }   // 转世+宗门身份+主修功法加成
+
+/* ================= 功法体系（品阶 + 主修被动 + 战斗主动） ================= */
+const SKILL_RANK = { '凡人':{cn:'凡人'}, '黄阶':{cn:'黄阶'}, '玄阶':{cn:'玄阶'}, '地阶':{cn:'地阶'}, '天阶':{cn:'天阶'} };
+const SKILL_DB = {
+  // —— 主修·被动（加修炼速度，越高阶越高） ——
+  '御剑术':   { rank:'黄阶', type:'passive', cult:0.05, desc:'清风山基础剑法，主修时修炼速度 +5%。' },
+  '引气诀':   { rank:'黄阶', type:'passive', cult:0.04, desc:'基础吐纳导引，主修时修炼速度 +4%。' },
+  '炼神诀':   { rank:'黄阶', type:'passive', cult:0.06, desc:'凝练神识，主修时修炼速度 +6%。' },
+  '玄天功':   { rank:'玄阶', type:'passive', cult:0.09, desc:'玄门正宗心法，主修时修炼速度 +9%。' },
+  '紫阳真经': { rank:'玄阶', type:'passive', cult:0.11, desc:'紫阳真火淬体，主修时修炼速度 +11%。' },
+  '太虚剑典': { rank:'地阶', type:'passive', cult:0.12, desc:'太虚剑意通明，主修时修炼速度 +12%。' },
+  '混元道典': { rank:'地阶', type:'passive', cult:0.16, desc:'混元一气，主修时修炼速度 +16%。' },
+  '天元真解': { rank:'天阶', type:'passive', cult:0.22, desc:'参悟天元大道，主修时修炼速度 +22%。' },
+  // —— 战斗·主动 ——
+  '烈火咒':   { rank:'黄阶', type:'active',  dmg:0.8, rate:0.6,  desc:'主动：战斗中 60% 概率触发，造成 80% 额外火焰伤害。' },
+  '五雷正法': { rank:'玄阶', type:'active',  dmg:1.0, rate:0.7,  desc:'主动：战斗中 70% 概率触发，造成 100% 额外雷系伤害。' },
+  '万剑归宗': { rank:'地阶', type:'active',  dmg:1.4, rate:0.6,  desc:'主动：战斗中 60% 概率触发，造成 140% 额外伤害。' }
+};
+// 藏经阁可兑换功法（名字 + 贡献价）
+const SKILL_SHOP = [
+  { name:'引气诀', cost:80 }, { name:'御剑术', cost:150 }, { name:'炼神诀', cost:200 },
+  { name:'烈火咒', cost:200 }, { name:'五雷正法', cost:300 }, { name:'玄天功', cost:500 },
+  { name:'紫阳真经', cost:700 }, { name:'太虚剑典', cost:900 }, { name:'万剑归宗', cost:1200 },
+  { name:'混元道典', cost:1500 }, { name:'天元真解', cost:3000 }
+];
+function skillCultMul(){
+  const m = state.mainSkill; if (!m) return 0;
+  const db = SKILL_DB[m]; if (!db || db.type !== 'passive') return 0;
+  return db.cult || 0;
+}
+function learnedActiveSkills(){ return (state.skills||[]).filter(s => SKILL_DB[s.name] && SKILL_DB[s.name].type === 'active').map(s => Object.assign({ name:s.name }, SKILL_DB[s.name])); }
+
+// 年龄推进：dtSec 秒。quiet=true 时不弹预警 toast；返回 true 表示本次寿元耗尽（已转世）
+function ageTick(dtSec, quiet){
+  state.ageAcc = (state.ageAcc || 0) + dtSec;
+  while (state.ageAcc >= LIFESPAN_YEAR_SEC) {
+    state.ageAcc -= LIFESPAN_YEAR_SEC;
+    state.age = (state.age || 16) + 1;
+    if (state.age >= (state.lifespan || 80)) { onLifespanEnd(); return true; }
+  }
+  // 预警：剩 <=10 年且首次提醒（离线补算时静默，避免一次弹一堆）
+  if (!quiet && (state.lifespan || 80) - state.age <= 10 && !state._lifeWarned) {
+    state._lifeWarned = true;
+    toast('寿元将尽！速去突破延寿，否则身死转世。');
+  }
+  return false;
+}
+
+// 离线补算年龄：按离线秒数补上，返回是否身死（身死时 onLifespanEnd 已弹转世框）
+function applyOfflineAging(diffSec){
+  if (diffSec <= 0) return false;
+  // 先记录离线前的岁数，便于提示
+  const before = Math.floor(state.age || 16);
+  const died = ageTick(diffSec, true);
+  return died;
+}
+
+/* ================= 历法系统（年=15分、月=75秒；按月触周期事件，不做昼夜季节） ================= */
+const CAL_MONTH_SEC = 75;   // 现实 75 秒 = 历法 1 月（12 月 = 900 秒 = 1 年，与寿元同龄）
+// 每月事件池：每个历法月从池中随机触发一个（轻量、只给小额产出/提示）
+const MONTH_EVENTS = [
+  { id: 'qi',  name: '宗门赐福', run: () => { const g = Math.floor(getRealRate() * 60); state.exp += g; return `宗门赐下灵气，修为 +${g}`; } },
+  { id: 'stone', name: '灵矿丰收', run: () => { const g = 50 + Math.floor(Math.random()*100); state.stone += g; return `灵矿丰收，灵石 +${g}`; } },
+  { id: 'herb', name: '灵雨普降', run: () => { state.herbs += 5; return '灵雨普降，灵草 +5'; } },
+  { id: 'contrib', name: '宗门嘉奖', run: () => { const g = 10 + Math.floor(Math.random()*20); state.contrib += g; return `宗门嘉奖，贡献 +${g}`; } },
+  { id: 'nothing', name: '风平浪静', run: () => '这个月风平浪静，宗门上下安然修行。' }
+];
+// 历法推进：dtSec 秒；quiet=true（离线补算）静默结算，只返回触发了的事件文本数组
+function calTick(dtSec, quiet){
+  state.calAcc = (state.calAcc || 0) + dtSec;
+  const fired = [];
+  while (state.calAcc >= CAL_MONTH_SEC) {
+    state.calAcc -= CAL_MONTH_SEC;
+    state.calMonth = (state.calMonth || 1) + 1;
+    if (state.calMonth > 12) { state.calMonth = 1; state.calYear = (state.calYear || 1) + 1; }
+    // 触发本月事件
+    const ev = MONTH_EVENTS[Math.floor(Math.random() * MONTH_EVENTS.length)];
+    let txt; try { txt = ev.run(); } catch(e) { txt = ev.name; }
+    fired.push({ month: state.calMonth, year: state.calYear, name: ev.name, txt: txt });
+    if (!quiet) toast(`【${state.calYear}年${state.calMonth}月】${txt}`);
+  }
+  return fired;
+}
+
+// 寿元耗尽 → 转世（周目）
+function onLifespanEnd(){
+  const lv = state.level, rb = (state.rebirth || 0) + 1;
+  // 重置：境界等级、修为、寿元、聚灵阵等级
+  state.level = 1; state.exp = 0;
+  state.age = 16; state.lifespan = 80; state.ageAcc = 0; state._lifeWarned = false;
+  state.arrayLevel = 1;
+  state.rebirth = rb;
+  render();
+  showModal('寿元已尽 · 转世',
+    `<p style="font-size:13px;line-height:1.8;">
+      你寿元耗尽，于第 ${lv} 层境界坐化。<br>
+      一缕真灵不灭，携前世之记忆与珍藏，<b>转世重修</b>。<br><br>
+      <b style="color:#3a5f50;">保留</b>：装备、背包、功法、材料、灵石、丹药、仆人、宗门身份<br>
+      <b style="color:#a55;">重置</b>：境界等级、修为、寿元、聚灵阵<br>
+      <b style="color:#b8860b;">轮回 ×${rb}</b>　永久修炼速度 +${rb * 10}%</p>`,
+    '转世重修');
+}
+
+// need() / realmName() 已在上方按大境界表定义
+
+function getStats(){ 
+  let atk = 15 + (state.level * 5);
+  let def = 2 + (state.level * 1);
+  let hp = 100 + (state.level * 30);
+  let eqAtkPct = 0, eqHpPct = 0, eqDefPct = 0, eqCrit = 0;
+  for (let key in state.equipments) {
+    let eq = state.equipments[key];
+    if (eq) {
+      const m = eqMult(eq) * eqQualityMul(eq);      // 强化倍率 × 品质倍率
+      if (eq.atk) atk += eq.atk * m;
+      if (eq.def) def += eq.def * m;
+      if (eq.hp) hp += eq.hp * m;
+      // 词条
+      (eq.aff||[]).forEach(a => {
+        if (a.k==='atk') eqAtkPct += a.v/100;
+        else if (a.k==='hp') eqHpPct += a.v/100;
+        else if (a.k==='def') eqDefPct += a.v/100;
+        else if (a.k==='crit') eqCrit += a.v/100;
+      });
+    }
+  }
+  // 套装加成
+  const sb = eqSetBonus();
+  eqAtkPct += sb.atk || 0; eqHpPct += sb.hp || 0;
+  atk = atk * (1 + eqAtkPct);
+  hp  = hp  * (1 + eqHpPct);
+  def = def * (1 + eqDefPct);
+  atk = Math.round(atk); def = Math.round(def); hp = Math.round(hp);
+  // 洗髓丹等永久加成
+  if (state.pillBonus) { atk += (state.pillBonus.atk || 0); hp += (state.pillBonus.hp || 0); }
+  let power = Math.floor(atk * 2 + def * 1.5 + hp * 0.5);
+  return { atk, def, hp, power, crit: 0.15 + eqCrit, eqSet: sb };   // crit 暴击率（基础15%+词条）
+}
+
+/* ================= 装备强化 & 分解（强化石）系统 ================= */
+const ENH_MAX = 10;      // 最高强化等级
+const ENH_RATE = 0.15;   // 每级强化：自身属性 +15%
+function eqLvl(eq){ return (eq && eq.level) ? eq.level : 0; }
+function eqMult(eq){ return 1 + ENH_RATE * eqLvl(eq); }
+function enhCost(lv){ return 20 + lv * 10; }                                   // 从 lv 强化到 lv+1 消耗的强化石
+function eqSalvageYield(eq){                                                    // 分解返还强化石
+  let base = (eq.atk || 0) * 1 + (eq.def || 0) * 1 + (eq.hp || 0) * 0.1;
+  return Math.max(1, Math.floor(base / 2)) + eqLvl(eq) * 3 + (eq.q ? EQ_Q_ORDER.indexOf(eq.q) * 4 : 0);
+}
+
+/* ===== B5 装备品质 / 词条 / 套装 ===== */
+const EQ_Q_ORDER = ['common','uncommon','rare','epic','legendary'];
+const EQ_Q = {
+  common:   { cn:'白', color:'#9a9a9a', mul:1.00, aff:0 },
+  uncommon: { cn:'绿', color:'#3cb371', mul:1.15, aff:1 },
+  rare:     { cn:'蓝', color:'#4a9eff', mul:1.30, aff:2 },
+  epic:     { cn:'紫', color:'#b861ff', mul:1.50, aff:2 },
+  legendary:{ cn:'金', color:'#e0a72a', mul:1.75, aff:3 }
+};
+const EQ_Q_COLOR = {}; const EQ_Q_CN = {};
+Object.keys(EQ_Q).forEach(k => { EQ_Q_COLOR[k] = EQ_Q[k].color; EQ_Q_CN[k] = EQ_Q[k].cn; });
+// 词条池
+const EQ_AFF = [
+  { k:'atk',  cn:'攻击', range:[3, 12] },   // 百分比
+  { k:'hp',   cn:'气血', range:[4, 15] },
+  { k:'def',  cn:'防御', range:[3, 10] },
+  { k:'crit', cn:'暴击', range:[2, 6] }
+];
+// 套装（按地图）
+const EQ_SETS = {
+  '清风套': { name:'清风套', b3:{atk:0.08, hp:0.08}, b6:{atk:0.18, hp:0.18} },
+  '黑风套': { name:'黑风套', b3:{atk:0.10, hp:0.10}, b6:{atk:0.22, hp:0.22} },
+  '落霞套': { name:'落霞套', b3:{atk:0.12, hp:0.12}, b6:{atk:0.26, hp:0.26} }
+};
+const MAP_SET = { 'qingfeng':'清风套', 'heifeng':'黑风套', 'luoxia':'落霞套' };
+function eqQualityMul(eq){ return eq && eq.q && EQ_Q[eq.q] ? EQ_Q[eq.q].mul : 1; }
+// 生成一件带品质/词条/套装的装备
+function makeEquip(base, mapKey, qBonus){
+  const q = rollQualityForDrop(mapKey, qBonus);
+  const it = { name: base.name, type: base.type, atk: base.atk||0, def: base.def||0, hp: base.hp||0, level: 0, q: q, set: MAP_SET[mapKey] || '清风套', aff: [] };
+  const count = EQ_Q[q].aff;
+  const pool = EQ_AFF.slice();
+  for (let i=0;i<count && pool.length;i++){
+    const idx = Math.floor(Math.random()*pool.length);
+    const a = pool.splice(idx,1)[0];
+    const v = Math.round((a.range[0] + Math.random()*(a.range[1]-a.range[0])) * (0.7 + EQ_Q_ORDER.indexOf(q)*0.15));
+    it.aff.push({ k:a.k, cn:a.cn, v:v });
+  }
+  return it;
+}
+// 按地图/档位滚品质
+function rollQualityForDrop(mapKey, qBonus){
+  qBonus = qBonus || 0;
+  const base = mapKey==='luoxia' ? [30,35,25,8,2] : mapKey==='heifeng' ? [45,32,17,5,1] : [60,28,10,2,0];
+  const w = base.map((v,i)=> v + (i>0? qBonus* [0,3,4,5,6][i] : 0));
+  const tot = w.reduce((a,b)=>a+b,0); let r = Math.random()*tot;
+  for (let i=0;i<w.length;i++){ if (r<w[i]) return EQ_Q_ORDER[i]; r-=w[i]; }
+  return 'common';
+}
+// 汇总套装加成
+function eqSetBonus(){
+  const cnt = {};
+  for (const k in state.equipments){ const it = state.equipments[k]; if (it && it.set) cnt[it.set] = (cnt[it.set]||0)+1; }
+  let atk=0, hp=0;
+  for (const s in cnt){ const def = EQ_SETS[s]; if (!def) continue; if (cnt[s] >= 6) { atk+=def.b6.atk; hp+=def.b6.hp; } else if (cnt[s] >= 3) { atk+=def.b3.atk; hp+=def.b3.hp; } }
+  return { atk, hp, cnt };
+}
+// 强化某槽已装备的装备
+window.enhanceItem = function(key){
+  const it = state.equipments[key]; if (!it) return;
+  const lv = eqLvl(it);
+  if (lv >= ENH_MAX) { toast('已达最高强化等级 +' + ENH_MAX); return; }
+  const cost = enhCost(lv);
+  showModal('强化装备',
+    `<p>【${it.name}】强化等级：<b>+${lv}</b> → <b>+${lv + 1}</b></p>
+     <p style="font-size:12px;color:#888;margin-top:8px;">当前强化石：<b>${state.stones}</b>　本次消耗：<b>${cost}</b></p>
+     <p style="font-size:12px;color:#3a5f50;margin-top:8px;">强化后该装备属性约 ×${eqMult({level: lv + 1}).toFixed(2)}</p>`,
+    `强化 (${cost}石)`);
+  $('modalBtn').onclick = () => {
+    if (state.stones < cost) { toast('强化石不足'); return; }
+    state.stones -= cost; it.level = lv + 1;
+    $('globalModal').classList.remove('active');
+    toast(`强化成功！${it.name} +${lv + 1}`);
+    render();
+    setTimeout(() => { $('btn-ui-char').click(); }, 100);
+  };
+};
+// 分解面板：把背包里的装备分解成强化石
+window.openSalvage = function(){
+  const equips = [];
+  state.backpack.forEach((it, i) => { if (it && (it.atk || it.def || it.hp)) equips.push({ it, i }); });
+  let html = `<p style="font-size:12px;color:#888;">分解背包里的装备可得强化石。当前强化石：<b style="color:#b8860b">${state.stones}</b></p>`;
+  if (equips.length === 0) {
+    html += `<p style="text-align:center;color:#999;font-size:12px;margin-top:20px;">背包里没有可分解的装备。</p>`;
+  } else {
+    html += `<div class="skill-list" style="margin-top:10px;">`;
+    equips.forEach(o => {
+      const y = eqSalvageYield(o.it);
+      html += `<div class="skill-item"><div class="skill-name">${o.it.name}${eqLvl(o.it) > 0 ? ` <b style="color:#b8860b">+${eqLvl(o.it)}</b>` : ''}</div>
+        <div class="skill-desc">可分解为 <b style="color:#b8860b">${y}</b> 强化石</div>
+        <button class="action-btn" style="width:100%;margin-top:8px;" onclick="doSalvage(${o.i})">分解</button></div>`;
+    });
+    html += `</div>`;
+  }
+  showModal('分解装备', html, '关闭');
+};
+window.doSalvage = function(idx){
+  const it = state.backpack[idx]; if (!it) return;
+  const y = eqSalvageYield(it);
+  state.backpack.splice(idx, 1);
+  state.stones += y;
+  toast(`分解【${it.name}】，获得 ${y} 强化石`);
+  render();
+  setTimeout(() => { openSalvage(); }, 80);   // 刷新分解列表
+};
+// 点击装备槽：已装备→详情+强化/卸下+可换列表；空槽→直接挑背包里可穿的
+const EQ_SLOT_CN = { weapon:'武器', head:'头冠', armor:'道袍', shoes:'鞋子', necklace:'项链', ring:'戒指' };
+window.openEquipSlot = function(key){
+  const CN = EQ_SLOT_CN;
+  const it = state.equipments[key];
+  const avail = [];
+  state.backpack.forEach((b,i) => { if (b && b.type === key) avail.push({ b, i }); });
+  // 空槽且背包无可用装备：不弹框，直接提示并回到人物面板
+  if (!it && avail.length === 0) {
+    toast(`${CN[key]}槽还没装备，背包里也没有可穿的${CN[key]}`);
+    $('btn-ui-char').click();
+    return;
+  }
+  let html = '';
+  if (it){
+    const lv = eqLvl(it), curM = eqMult(it)*eqQualityMul(it), nextM = eqMult({ level: lv + 1 })*eqQualityMul(it);
+    const qObj = EQ_Q[it.q] || EQ_Q.common;
+    const qTag = it.q ? `<span style="color:${qObj.color};font-size:12px;">【${qObj.cn}】</span>` : '';
+    const stat = (p) => it[p] ? `<p style="font-size:13px;">${p==='atk'?'攻击':p==='def'?'防御':'气血'}：<b>${Math.round(it[p]*curM)}</b>${lv<ENH_MAX?` → <b style="color:#3a5f50">${Math.round(it[p]*nextM)}</b>`:''}</p>` : '';
+    const affHtml = (it.aff||[]).map(a=>`<p style="font-size:12px;color:#4a9eff;">词条：${a.cn} +${a.v}%</p>`).join('');
+    const setHtml = it.set ? `<p style="font-size:12px;color:#8b5a2b;">套装：${it.set}</p>` : '';
+    html += `<p style="font-size:15px;font-weight:bold;">${CN[key]}：${it.name} ${qTag}<b style="color:#b8860b">+${lv}</b></p>
+      <div style="margin-top:8px;">${stat('atk')}${stat('def')}${stat('hp')}${affHtml}${setHtml}</div>
+      <p style="font-size:12px;color:#888;margin-top:10px;">强化石：<b>${state.stones}</b>${lv>=ENH_MAX?'　（已满级）':`　本次强化消耗：<b>${enhCost(lv)}</b>`}</p>`;
+  } else {
+    html += `<p style="font-size:14px;color:#888;">${CN[key]}槽：<b>未装备</b></p>`;
+  }
+  html += `<div style="margin-top:12px;border-top:1px dashed #ddd;padding-top:8px;">
+    <p style="font-size:12px;color:#666;margin-bottom:6px;">背包里可装备到「${CN[key]}」的物品：</p>`;
+  if (avail.length === 0){
+    html += `<p style="font-size:12px;color:#aaa;text-align:center;margin:6px 0;">无</p>`;
+  } else {
+    html += `<div class="skill-list">` + avail.map(o => {
+      const lv2 = eqLvl(o.b), m2 = eqMult(o.b)*eqQualityMul(o.b);
+      const val = o.b.atk ? `攻击+${Math.round(o.b.atk*m2)}` : (o.b.def ? `防御+${Math.round(o.b.def*m2)}` : `气血+${Math.round(o.b.hp*m2)}`);
+      const qObj = EQ_Q[o.b.q] || EQ_Q.common;
+      const qTag = o.b.q ? `<span style="color:${qObj.color};font-size:12px;">【${qObj.cn}】</span>` : '';
+      const affTxt = (o.b.aff||[]).map(a=>`${a.cn}+${a.v}%`).join(' ');
+      return `<div class="skill-item">
+        <div class="skill-name">${o.b.name} ${qTag}${lv2>0?` <b style="color:#b8860b">+${lv2}</b>`:''}</div>
+        <div class="skill-desc">${val}${o.b.set?`　套装:${o.b.set}`:''}${affTxt?`　${affTxt}`:''}</div>
+        <button class="action-btn" style="width:100%;margin-top:6px;" onclick="equipToSlot(${o.i},'${key}')">${it?'换上':'装备'}</button>
+      </div>`;
+    }).join('') + `</div>`;
+  }
+  html += `</div>`;
+  showModal(CN[key], html, '关闭', () => { $('btn-ui-char').click(); });   // 关闭后回到人物面板
+  if (it){   // 已装备：底部追加 强化 / 卸下
+    const lv = eqLvl(it), maxed = lv >= ENH_MAX, cost = enhCost(lv);
+    const box = $('globalModal').querySelector('.modal-box');
+    const bar = document.createElement('div');
+    bar.className = 'modal-extra';
+    bar.style.cssText = 'display:flex;gap:8px;margin-top:6px;';
+    const bEnh = document.createElement('button');
+    bEnh.className = 'action-btn'; bEnh.style.flex = '1';
+    bEnh.textContent = maxed ? '已满级' : `强化 +${lv+1} (${cost}石)`;
+    bEnh.disabled = maxed;
+    bEnh.onclick = () => { $('globalModal').classList.remove('active'); enhanceItem(key); };
+    const bOff = document.createElement('button');
+    bOff.className = 'action-btn'; bOff.style.cssText = 'flex:1;background:#8a8a8a;';
+    bOff.textContent = '卸下';
+    bOff.onclick = () => { unequip(key); };
+    bar.appendChild(bEnh); bar.appendChild(bOff);
+    box.insertBefore(bar, $('modalBtn'));
+  }
+};
+// 把背包里某件装备穿到指定槽（自动换下旧的进背包）
+window.equipToSlot = function(bagIdx, key){
+  const item = state.backpack[bagIdx]; if (!item) return;
+  if (item.type !== key) { toast('这件装备不能装在该槽'); return; }
+  const old = state.equipments[key];
+  state.equipments[key] = item;
+  state.backpack.splice(bagIdx, 1);
+  if (old) state.backpack.push(old);
+  toast(`装备了 ${item.name}`);
+  $('globalModal').classList.remove('active');
+  setTimeout(() => { $('btn-ui-char').click(); }, 100);
+};
+
+function render(){
+  const n = need();
+  $('realm').textContent = realmName();
+  
+  let pct = (state.exp / n) * 100;
+  $('fill').style.width = Math.min(100, pct) + '%';
+  
+  if (state.exp >= n) {
+    $('fill').style.background = '#e5c158';
+  } else {
+    $('fill').style.background = '#4a6a5a';
+  }
+
+  $('nums').textContent = fmtBig(state.exp) + ' / ' + fmtBig(n);
+  $('rate-display').textContent = `修为速度: ${getRealRate().toFixed(1)} /秒`;
+  $('stone').textContent = state.stone;
+  if ($('topCal')) $('topCal').textContent = (state.calYear||1) + '年' + (state.calMonth||1) + '月';
+  if ($('topLife')) $('topLife').textContent = Math.floor(state.age||16) + '/' + Math.floor(state.lifespan||80);
+  $('contrib').textContent = state.contrib;
+  
+  // 当境界达到炼气五层或解锁宗门时显示贡献度
+  if (state.level >= 5) { // 炼气五层解锁宗门
+    $('contribBox').style.display = 'flex';
+    $('btn-open-sect').style.display = 'block';
+  } else {
+    $('contribBox').style.display = 'none';
+    $('btn-open-sect').style.display = 'none';
+  }
+
+  const atMax = state.level >= MAX_LEVEL;
+  const ready = state.exp >= n && !atMax;
+  const _bp = bigBreakPill(state.level);
+  const needBigPill = isBigBreak(state.level) && _bp && pillQty(_bp) <= 0;   // 大境界缺对应突破丹
+  const nextRealmName = () => (state.level < MAX_LEVEL ? BIG_REALMS[_LEVEL_BIG[state.level]].name : '');
+  
+  if (atMax) {
+    $('btn-break').classList.remove('ready');
+    $('btn-break').disabled = true;
+    $('btn-break').textContent = '已至最高境界';
+  } else if (ready && needBigPill) {
+    $('btn-break').classList.remove('ready');
+    $('btn-break').disabled = true;
+    $('btn-break').textContent = '需' + (pillObj(_bp) ? pillObj(_bp).name : '突破丹') + '突破';
+  } else if (ready) {
+    $('btn-break').classList.add('ready');
+    $('btn-break').disabled = false;
+    $('btn-break').textContent = isBigBreak(state.level) ? ('突破至' + nextRealmName()) : '突 破';
+  } else {
+    // 修为不足：不显示“突破”，只显示修炼中
+    $('btn-break').classList.remove('ready');
+    $('btn-break').disabled = true;
+    $('btn-break').textContent = '修炼中…';
+  }
+
+  if($('badge-herb')) $('badge-herb').style.display = state.farmReady > 0 ? 'block' : 'none';
+  if($('badge-pill')) $('badge-pill').style.display = state.herbs >= 3 ? 'block' : 'none';
+  if($('array-lvl-txt')) $('array-lvl-txt').textContent = state.arrayLevel;
+
+  // A4 主界面信息条
+  if($('stat-strip')){
+    const st = getStats();
+    $('stat-strip').innerHTML = `战力 <b style="color:#b8860b">${st.power}</b> · 攻击 ${st.atk} · 修为 ${getRealRate().toFixed(1)}/秒`;
+  }
+  // A3 红点提醒（哪个界面有可做/可领的）
+  updateRedDots();
+}
+
+// 红点：宗门(可领任务/可晋升)、洞府(灵田可收/矿洞可收/可炼丹)、历练(可刷)
+function updateRedDots(){
+  const setDot = (id, on) => { const e = $(id); if (e) e.style.display = on ? 'block' : 'none'; };
+  // 公共红点样式（内联，不新增 CSS 规则）
+  ['dot-sect','dot-cave','dot-map'].forEach(id => {
+    const e = $(id); if (e && !e.dataset.styled) {
+      e.style.cssText = 'position:absolute;top:-2px;right:-2px;width:8px;height:8px;background:#e8411a;border-radius:50%;box-shadow:0 0 3px rgba(232,65,26,0.9);';
+      e.dataset.styled = '1';
+    }
+  });
+  // 宗门：有可领取的宗门杂务（进度满或已完成未领）
+  let sectDot = false;
+  try { ensureDaily(); const p = state.dailyQuest.progress || {}, c = state.dailyQuest.claimed || {};
+    DAILY_QUESTS.forEach(q => { if (!c[q.key] && (p[q.key]||0) >= q.goal) sectDot = true; });
+    // 或贡献够晋升
+    if (SECT_RANKS[sectRankLevel()+1] && state.contrib >= SECT_RANKS[sectRankLevel()+1].cost) sectDot = true;
+  } catch(e) {}
+  setDot('dot-sect', sectDot);
+  // 洞府：灵田可收 / 矿洞够收 / 灵草够炼丹
+  const caveDot = (state.farmReady > 0) || ((state.mineAcc&&state.mineAcc.xuantie||0) >= 1) || (state.herbs >= 3);
+  setDot('dot-cave', caveDot);
+  // 历练：有地图可扫荡且未在挂机
+  let mapDot = false; try { if (!isSweeping && MAP_ORDER.some(mk => mapCleared(mk) && mk===currentMap)) mapDot = true; } catch(e) {}
+  setDot('dot-map', mapDot);
+}
+
+function floatText(text, x, y, color){
+  if (mapScreen.classList.contains('active') || combatScreen.classList.contains('active') || sectScreen.classList.contains('active')) return;
+  
+  const el = document.createElement('div'); el.className = 'float'; el.innerHTML = text;
+  if (color) el.style.color = color;
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  floatLayer.appendChild(el); setTimeout(() => el.remove(), 1000);
+}
+
+// 战斗飘字：锚定在“我/敌”角色盒子上方，跟随元素位置
+function combatFloat(text, who, color, big){
+  const box = (who === 'enemy') ? $('enemyBox') : $('playerBox');
+  if (!box) return;
+  const br = box.getBoundingClientRect();
+  const pr = $('phone').getBoundingClientRect();
+  const el = document.createElement('div'); el.className = 'float'; el.innerHTML = text;
+  el.style.color = color || '#c0392b';
+  el.style.fontSize = big ? '28px' : '20px';
+  el.style.zIndex = '120';
+  el.style.left = (br.left - pr.left + br.width / 2 + (Math.random() * 24 - 12)) + 'px';
+  el.style.top = (br.top - pr.top - 6) + 'px';
+  floatLayer.appendChild(el); setTimeout(() => el.remove(), 1000);
+}
+
+let toastTimer;
+function toast(msg){
+  toastEl.textContent = msg; toastEl.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1200);
+}
+
+function showModal(title, html, btnText='关闭', callback=null) {
+  document.querySelectorAll('.modal-box .modal-extra').forEach(e => e.remove());   // 清掉上个弹窗追加的按钮条，避免残留
+  $('modalTitle').textContent = title;
+  $('modalContent').innerHTML = html;
+  $('modalBtn').textContent = btnText;
+  $('globalModal').classList.add('active');
+  $('modalBtn').onclick = () => {
+    $('globalModal').classList.remove('active');
+    if(callback) callback();
+  };
+}
+
+/* ================= 离线收益 & 主循环 ================= */
+function initOffline() {
+  try {
+    const now = Date.now();
+    const lastTime = parseInt(localStorage.getItem('lastSaveTime') || now);
+    const diffSec = Math.floor((now - lastTime) / 1000);
+    if (diffSec > 60) {
+      // 1) 修为 + 灵石（原逻辑）
+      const earnedExp = Math.floor(getRealRate() * diffSec * 0.5);
+      const earnedStone = Math.floor(diffSec / 10);
+      state.exp += earnedExp; state.stone += earnedStone;
+      // 2) 矿洞补矿
+      const mx0 = (state.mineAcc && state.mineAcc.xuantie) || 0;
+      mineTick(diffSec);
+      const mxGain = Math.floor(((state.mineAcc && state.mineAcc.xuantie) || 0) - mx0);
+      // 3) 灵田生长 + 仆人自动收获
+      const farmProduced = Math.floor(diffSec / 10);
+      let herbsGain = 0;
+      const farmServants = (state.servants || []).filter(s => s.job === 'farm');
+      if (farmServants.length > 0) {
+        let harvSum = 0; farmServants.forEach(s => harvSum += servantTierObj(s.tier).mul);
+        const harvested = Math.min(farmProduced + (state.farmReady || 0), Math.floor(diffSec * harvSum));
+        herbsGain = harvested;
+        state.herbs += harvested;
+        state.farmReady = Math.max(0, Math.min(50, (state.farmReady || 0) + farmProduced - harvested));
+      } else {
+        state.farmReady = Math.min(50, (state.farmReady || 0) + farmProduced);
+      }
+      // 4) 仆人聚灵补修为
+      const servantExp = Math.floor(servantRate() * diffSec * 0.5);
+      state.exp += servantExp;
+      render();
+      // 5) 历法推进（静默）
+      const firedEvents = calTick(diffSec, true);
+      const evSummary = firedEvents.length ? `<br>历法流逝：${firedEvents.length} 个月份（至 ${firedEvents[firedEvents.length-1].year}年${firedEvents[firedEvents.length-1].month}月）` : '';
+      // 6) 离线变老
+      const ageBefore = Math.floor(state.age || 16);
+      const died = applyOfflineAging(diffSec);
+      const ageAfter = Math.floor(state.age || 16);
+      if (!died) {
+        showModal('离线闭关',
+          `你闭关了 ${Math.floor(diffSec/60)} 分钟。<br>
+           修为 +${fmtBig(earnedExp + servantExp)}　灵石 +${earnedStone}<br>
+           ${mxGain>0?`矿洞产出 玄铁+${mxGain}　`:''}${herbsGain>0?`灵草 +${herbsGain}　`:''}<br>
+           岁月流逝：${ageBefore} → ${ageAfter} 岁${evSummary}`, '出关');
+      }
+    }
+    setInterval(() => { try { localStorage.setItem('lastSaveTime', Date.now()); } catch(e){} }, 5000);
+  } catch (e) {}
+}
+initOffline();
+saveState();   // 读完档先落一次盘
+maybeFirstGuide();   // 首次进入弹新手引导
+
+let tickCount = 0;
+setInterval(() => { 
+  const earned = getRealRate();
+  state.exp += earned; 
+  // 仆人：自动聚灵（按资质加修为）+ 灵田仆自动收获
+  if (state.servants && state.servants.length) {
+    state.exp += servantRate();
+    const farmCnt = state.servants.filter(s => s.job === 'farm').length;
+    if (farmCnt > 0 && state.farmReady > 0) {
+      let rate = 0;
+      state.servants.forEach(s => { if (s.job === 'farm') rate += servantTierObj(s.tier).mul; });
+      const take = Math.min(state.farmReady, Math.max(1, Math.round(rate)));
+      state.farmReady -= take; state.herbs += take;
+    }
+    // 挖矿仆：每秒额外产矿（资质越高越多，进 mineAcc 待收取）
+    const mineRate = servJobRate('mine');
+    if (mineRate > 0) {
+      state.mineAcc = state.mineAcc || { xuantie:0, lingjing:0, zhusha:0, lingye:0 };
+      state.mineAcc.xuantie += 0.05 * mineRate;
+      state.mineAcc.zhusha  += 0.02 * mineRate;
+      if (Math.random() < 0.001 * mineRate) state.mineAcc.lingjing = (state.mineAcc.lingjing||0) + 1;
+    }
+  }
+  // 炼丹仆：每 5 秒尝试自动炼一颗可炼的丹药（有材料、未满 99）
+  servantAutoAlchemy();
+  mineTick(1);   // 矿洞每秒累积矿石
+  ageTick(1);    // 寿元：年龄推进（每 900 秒 +1 岁）
+  calTick(1, false);   // 历法：每 75 秒 +1 月，触发月度事件
+  render(); 
+  
+  tickCount++;
+  if (tickCount % 10 === 0) saveState();   // 每 10 秒自动存档
+  if (tickCount % 5 === 0) {
+    const avatar = $('avatarImg');
+    if (avatar) {
+      const r = avatar.getBoundingClientRect();
+      const phoneR = $('phone').getBoundingClientRect();
+      const x = r.left - phoneR.left + r.width / 2 - 10;
+      const y = r.top - phoneR.top - 10;
+      floatText(`+${Math.floor(earned * 5)}`, x, y, '#3a5f50');
+    }
+  }
+}, 1000);
+
+// 页面隐藏/关闭时立即存档（只存数据、不刷时间戳，保留离线时长用于下次补算）
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveState({stampTime:false}); });
+window.addEventListener('pagehide', () => saveState({stampTime:false}));
+window.addEventListener('beforeunload', () => saveState({stampTime:false}));
+
+setInterval(() => { if (state.farmReady < 50) { state.farmReady++; render(); } }, 10000);
+
+$('btn-break').addEventListener('click', () => {
+  const n = need();
+  if (state.exp < n || state.level >= MAX_LEVEL) return;
+  const isBig = isBigBreak(state.level);            // 大境界跨越（炼气九→筑基、筑基九→金丹…）
+  const pillId = bigBreakPill(state.level);          // 本次大境界所需丹药 id
+  if (isBig && pillId && pillQty(pillId) <= 0) {
+    toast(`需【${pillObj(pillId).name}】方可突破（去炼丹房炼制）`);
+    return;
+  }
+  const oldLv = state.level;
+  let ok = false;
+
+  if (isBig) {
+    // 大境界：消耗对应突破丹，成功（金丹起也有失败率，但丹已消耗）
+    pillUse1(pillId);
+    const rate = breakSuccessRate(state.level);
+    if (Math.random() < rate) {
+      state.level++; state.exp = Math.max(0, state.exp - n); state.rate += 1;
+      toast(`服下${pillObj(pillId).name}，成功突破至${BIG_REALMS[_LEVEL_BIG[state.level - 1]].name}期！`); ok = true;
+    } else {
+      state.exp = Math.max(0, Math.floor(state.exp * 0.8));
+      toast(`服下${pillObj(pillId).name}，但突破失败，修为略损（丹已消耗）`);
+    }
+  } else if (Math.random() < breakSuccessRate(state.level)) {
+    state.level++;
+    state.exp = Math.max(0, state.exp - n);
+    state.rate += 1;
+    toast('突破成功！'); ok = true;
+  } else {
+    state.exp = Math.max(0, Math.floor(state.exp * 0.7));
+    toast('突破失败，修为受损');
+  }
+  // 突破成功 → 延寿
+  if (ok) {
+    const add = breakLifeBonus(oldLv);
+    state.lifespan = (state.lifespan || 80) + add;
+    state._lifeWarned = false;
+    setTimeout(() => toast(`寿元 +${add} 年（现寿元上限 ${state.lifespan} 岁）`), 60);
+  }
+  render();
+  saveState();   // 突破后立即存档
+});
+
+/* ================= 宗门逻辑 ================= */
+const sectScreen = $('sectScreen');
+$('btn-open-sect').addEventListener('click', () => { sectScreen.classList.add('active'); });
+$('btn-sect-back').addEventListener('click', () => { sectScreen.classList.remove('active'); });
+
+/* ================= 宗门任务·宗门杂务（选一个·循环读条·自动结算·身份分级） ================= */
+// 每读满 1 格 = 1 分钟（长期节奏）
+const QUEST_TICK_MS = 60000;
+// 宗门身份：在「宗门大殿」花贡献晋升；每级带被动特权
+const SECT_RANKS = [
+  { name: '外门弟子', cost: 0,    expMul: 0,    questMul: 0,    lbl: '无' },
+  { name: '内门弟子', cost: 500,  expMul: 0.05, questMul: 0.10, lbl: '修为+5% 杂务贡献+10%' },
+  { name: '亲传弟子', cost: 2000, expMul: 0.10, questMul: 0.25, lbl: '修为+10% 杂务贡献+25%' },
+  { name: '长老',     cost: 6000, expMul: 0.20, questMul: 0.50, lbl: '修为+20% 杂务贡献+50%' }
+];
+function sectRankLevel(){ return Math.min(SECT_RANKS.length - 1, state.sectRank || 0); }
+function sectRankName(){ return SECT_RANKS[sectRankLevel()].name; }
+function sectRankBonus(){ return SECT_RANKS[sectRankLevel()]; }
+function sectRankExpMul(){ return sectRankBonus().expMul || 0; }
+function sectRankQuestMul(){ return sectRankBonus().questMul || 0; }
+
+// 任务由易到难：goal=要读满的轮数；rank=所需宗门身份等级；越难奖励越好
+const DAILY_QUESTS = [
+  { key: 'water',  title: '宗门杂务·挑水',     desc: '为宗门挑满一缸水。',       goal: 5,  rank: 0, reward: { contrib: 30,  stone: 100 } },
+  { key: 'sweep',  title: '宗门杂务·洒扫',     desc: '清扫山门院落。',           goal: 8,  rank: 0, reward: { contrib: 50,  stone: 180 } },
+  { key: 'gather', title: '宗门杂务·采药',     desc: '入山采集灵草。',           goal: 10, rank: 1, reward: { contrib: 80,  stone: 300 } },
+  { key: 'explore',title: '宗门杂务·巡山探路', desc: '巡视宗门辖下各峰。',       goal: 12, rank: 1, reward: { contrib: 110, stone: 400 } },
+  { key: 'boss',   title: '宗门杂务·降妖伏魔', desc: '荡平为祸一方的妖兽。',     goal: 15, rank: 2, reward: { contrib: 180, stone: 800, pill: 1 } },
+  { key: 'guard',  title: '宗门杂务·镇守山门', desc: '坐镇山门，镇压来犯之敌。', goal: 20, rank: 3, reward: { contrib: 300, stone: 1500, pill: 2 } }
+];
+function questKeys(){ return DAILY_QUESTS.map(q => q.key); }
+function dailyKey(){ const d = new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; }
+function ensureDaily(){
+  const k = dailyKey();
+  const keys = questKeys();
+  if (!state.dailyQuest || state.dailyQuest.day !== k) {
+    const prog = {}, cl = {}; keys.forEach(x => { prog[x] = 0; cl[x] = false; });
+    state.dailyQuest = { day: k, progress: prog, claimed: cl, active: null };
+  } else {
+    state.dailyQuest.progress = state.dailyQuest.progress || {};
+    state.dailyQuest.claimed = state.dailyQuest.claimed || {};
+    keys.forEach(x => { if (state.dailyQuest.progress[x] === undefined) state.dailyQuest.progress[x] = 0; if (state.dailyQuest.claimed[x] === undefined) state.dailyQuest.claimed[x] = false; });
+    if (state.dailyQuest.active === undefined) state.dailyQuest.active = null;
+  }
+}
+ensureDaily();
+function addQuest(kind){ ensureDaily(); }   // 兼容旧调用：进度由选中任务循环读条驱动
+
+// 选一个任务：只有它读条；身份不足则提示
+window.selectQuest = function(key){
+  ensureDaily();
+  const q = DAILY_QUESTS.find(x => x.key === key); if (!q) return;
+  if ((q.rank || 0) > sectRankLevel()) { toast('宗门身份不足，尚不能承接此任务'); return; }
+  state.dailyQuest.active = key;
+  toast('开始进行：' + q.title);
+  openSectQuest();
+};
+// 读满一格回调：progress+1；到达 goal 自动结算奖励并清零继续（选中就一直循环）
+window.questRound = function(){
+  const dq = state.dailyQuest; if (!dq || !dq.active) return;
+  const a = dq.active;
+  const q = DAILY_QUESTS.find(x => x.key === a); if (!q) return;
+  if (dq.claimed[a]) { dq.active = null; return; }
+  dq.progress[a] = (dq.progress[a] || 0) + 1;
+  if (dq.progress[a] >= q.goal) {
+    // 自动结算（贡献受宗门身份特权加成）
+    const contribGain = Math.floor(q.reward.contrib * (1 + sectRankQuestMul()));
+    state.contrib += contribGain;
+    state.stone += q.reward.stone;
+    if (q.reward.pill) state.pills += q.reward.pill;
+    state.sectQuestDone = (state.sectQuestDone || 0) + 1;
+    dq.progress[a] = 0;               // 清零，继续读（active 不变，一直循环）
+    toast(`完成【${q.title}】+贡献${contribGain} +灵石${q.reward.stone}${q.reward.pill?' +破境丹'+q.reward.pill:''}`);
+    render();
+    // 仅在任务面板开着时刷新显示
+    const gm = $('globalModal');
+    if (gm && gm.classList.contains('active') && $('modalTitle').textContent === '宗门任务') openSectQuest();
+    return;
+  }
+  const gm = $('globalModal');
+  if (gm && gm.classList.contains('active') && $('modalTitle').textContent === '宗门任务') openSectQuest();
+};
+
+window.openSectQuest = function() {
+  ensureDaily();
+  const p = state.dailyQuest.progress, active = state.dailyQuest.active;
+  const lv = sectRankLevel(), rb = sectRankBonus();
+  const rankLine = `宗门身份：<b style="color:#8b5a2b">${rb.name}</b>` +
+    (rb.lbl && rb.lbl !== '无' ? `（特权：${rb.lbl}）` : '') +
+    `　贡献 <b style="color:#b8860b">${state.contrib}</b>　<span style="color:#888;">（升身份去「宗门大殿」）</span>`;
+  let html = `<style>@keyframes xhQuestFill{0%{width:0%}78%{width:100%}100%{width:100%}}</style>
+    <p style="font-size:12px;color:#666;margin-bottom:4px;">${rankLine}</p>
+    <p style="font-size:11px;color:#999;margin-bottom:8px;">选一个任务读条，读满一格约 1 分钟；满一轮自动结算并继续。</p>`;
+  DAILY_QUESTS.forEach(q => {
+    const unlocked = (q.rank || 0) <= lv;
+    const cur = Math.min(p[q.key] || 0, q.goal);
+    const isActive = (active === q.key);
+    let rewardTxt = `贡献+${q.reward.contrib}　灵石+${q.reward.stone}` + (q.reward.pill ? `　破境丹+${q.reward.pill}` : '');
+    let inner;
+    if (!unlocked) inner = `height:100%;width:0%;background:#ccc;`;
+    else if (isActive) inner = `height:100%;width:0%;background:#4a6a5a;animation:xhQuestFill ${QUEST_TICK_MS/1000}s linear infinite;`;
+    else inner = `height:100%;width:0%;background:#4a6a5a;`;
+    let btn;
+    if (!unlocked) btn = `<button class="action-btn" disabled>身份不足（需${SECT_RANKS[q.rank].name}）</button>`;
+    else if (isActive) btn = `<button class="action-btn" disabled>进行中…（自动结算）</button>`;
+    else btn = `<button class="action-btn" onclick="selectQuest('${q.key}')">开始</button>`;
+    html += `<div class="quest-box"${isActive?' style="border-color:#4a6a5a;"':''}${!unlocked?' style="opacity:.6;"':''}>
+      <div class="quest-title">${q.title} <span style="font-size:11px;color:#b8860b;">［${q.goal}分钟·${SECT_RANKS[q.rank].name}］</span></div>
+      <p style="font-size:12px; color:#666; margin-bottom:6px;">${q.desc}</p>
+      <div style="height:12px;background:#e8e8e8;border:1px solid #ccc;border-radius:6px;overflow:hidden;margin:6px 0;">
+        <div style="${inner}"></div>
+      </div>
+      <p style="font-size:12px; margin-bottom:8px;">进度：<b>${cur}/${q.goal}</b>${isActive?'　<span style="color:#3a5f50;">▶ 读条中</span>':''}　奖励：<span style="color:#b8860b">${rewardTxt}</span></p>
+      ${btn}
+    </div>`;
+  });
+  showModal('宗门任务', html, '关闭');
+}
+
+// 自动读条驱动：每 QUEST_TICK_MS 推进选中任务一格（真实时间；标签页在后台会变慢，可接受）
+setInterval(function(){ try { if (state.dailyQuest && state.dailyQuest.active) window.questRound(); } catch(e){} }, QUEST_TICK_MS);
+
+window.submitSectQuest = function() { toast('宗门杂务请到任务大殿'); };   // 旧按钮兼容
+window.submitHerbQuest = function() { toast('宗门杂务请到任务大殿'); };
+
+/* ================= 宗门大殿：花贡献晋升身份 ================= */
+window.openSectHall = function() {
+  const lv = sectRankLevel(), cur = SECT_RANKS[lv];
+  const next = SECT_RANKS[lv + 1];
+  let html = `<p style="font-size:14px;margin-bottom:6px;">当前身份：<b style="color:#8b5a2b">${cur.name}</b></p>
+    <p style="font-size:12px;color:#666;margin-bottom:4px;">现有贡献：<b style="color:#b8860b">${state.contrib}</b></p>
+    <p style="font-size:12px;color:#3a5f50;margin-bottom:10px;">当前特权：${cur.lbl && cur.lbl!=='无' ? cur.lbl : '无（晋升后解锁特权）'}</p>
+    <div style="border-top:1px dashed #ddd;padding-top:8px;">`;
+  // 身份阶梯展示
+  SECT_RANKS.forEach((r, i) => {
+    const here = (i === lv);
+    const color = here ? '#3a5f50' : (i < lv ? '#999' : '#555');
+    html += `<p style="font-size:12px;margin:3px 0;color:${color};">${here ? '▶ ' : ''}${r.name}　<span style="color:#b8860b;">${r.cost>0?'需贡献 '+r.cost:'（初始）'}</span>　<span style="color:#888;">${r.lbl && r.lbl!=='无'?r.lbl:''}</span></p>`;
+  });
+  html += `</div>`;
+  if (next) {
+    const enough = state.contrib >= next.cost;
+    html += `<p style="font-size:12px;margin-top:12px;">晋升到【${next.name}】：需贡献 <b>${next.cost}</b>（${enough?'已满足':'还差 '+(next.cost-state.contrib)}）</p>
+      <button class="action-btn" style="width:100%;margin-top:8px;" ${enough?'':'disabled'} onclick="promoteSect()">晋升为${next.name}（消耗 ${next.cost} 贡献）</button>`;
+  } else {
+    html += `<p style="font-size:12px;margin-top:12px;color:#b8860b;">已达最高身份：长老。</p>`;
+  }
+  showModal('宗门大殿', html, '关闭');
+}
+window.promoteSect = function() {
+  const lv = sectRankLevel(), next = SECT_RANKS[lv + 1];
+  if (!next) { toast('已是最高身份'); return; }
+  if (state.contrib < next.cost) { toast('贡献不足'); return; }
+  state.contrib -= next.cost;
+  state.sectRank = lv + 1;
+  toast(`晋升成功！你现在是【${next.name}】`);
+  render();
+  saveState();   // 晋升后立即存档
+  setTimeout(() => { openSectHall(); }, 80);
+}
+
+window.openSectSkill = function() {
+  const known = n => state.skills.find(s => s.name === n);
+  let html = `<p style="font-size:13px; margin-bottom:10px;">当前拥有贡献：<b>${state.contrib}</b></p>`;
+  SKILL_SHOP.forEach(o => {
+    const db = SKILL_DB[o.name] || {};
+    const typeTxt = db.type === 'passive' ? '主修' : '主动';
+    const rateTxt = db.type === 'passive' ? `修炼+${Math.round((db.cult||0)*100)}%` : `${Math.round((db.rate||0)*100)}%触发/${Math.round((db.dmg||0)*100)}%伤害`;
+    html += `<div class="skill-item" style="margin-bottom:10px;">
+      <div class="skill-name">《${o.name}》 <span style="color:#b8860b;font-size:11px;">【${db.rank||'凡人'}·${typeTxt}】</span></div>
+      <div class="skill-desc">${db.desc||''}（${rateTxt}）</div>
+      ${known(o.name) ? '<div class="skill-desc" style="color:#3a5f50;">已学会</div>' : `<button class="action-btn" style="width:100%; margin-top:8px;" onclick="buySkill('${o.name}', ${o.cost})">兑换 (${o.cost} 贡献)</button>`}
+    </div>`;
+  });
+  showModal('藏经阁', html, '关闭');
+}
+
+window.buySkill = function(name, cost) {
+  if (state.skills.find(s => s.name === name)) { toast('已经学会了此功法！'); return; }
+  if (state.contrib >= cost) {
+    state.contrib -= cost;
+    const db = SKILL_DB[name] || { desc:'' };
+    state.skills.push({ name: name, desc: db.desc || '' });
+    toast(`成功兑换【${name}】！`);
+    render(); saveState();
+    setTimeout(() => { openSectSkill(); }, 60);   // 刷新藏经阁列表，不关闭，可继续兑换
+  } else { toast('贡献度不足！'); }
+}
+
+window.openSectBeast = function() {
+  const bought = state.beastCount || 0;
+  let html = `<p style="font-size:13px; margin-bottom:10px;">当前拥有贡献：<b>${state.contrib}</b></p>
+    <div class="skill-item">
+      <div class="skill-name">🦊 九尾灵狐蛋 <span style="font-size:11px;color:#888;">（已认主 ${bought} 只）</span></div>
+      <div class="skill-desc">孵化后获得一只永久增加修炼速度的灵宠（每只 +10%/秒累积，已买可继续买）。</div>
+      <button class="action-btn" style="width:100%; margin-top:8px;" onclick="buyBeast(500)">兑换一只 (500 贡献)</button>
+    </div>
+  `;
+  showModal('灵兽园', html, '关闭');
+}
+
+window.buyBeast = function(cost) {
+  if (state.contrib >= cost) {
+    state.contrib -= cost;
+    // 直接加基础属性
+    state.rate += 10;
+    state.exp += 5000;
+    state.stone += 2000;
+    state.beastCount = (state.beastCount || 0) + 1;
+    toast(`获得灵狐认主（第 ${state.beastCount} 只）！修炼速度提升！`);
+    render(); saveState();
+    setTimeout(() => { openSectBeast(); }, 60);   // 刷新灵兽园，不关闭，可继续买
+  } else { toast('贡献度不足！'); }
+}
+
+/* ================= 洞府逻辑 ================= */
+const caveScreen = $('caveScreen');
+$('btn-open-cave').addEventListener('click', () => { caveScreen.classList.add('active'); });
+$('btn-cave-back').addEventListener('click', () => { caveScreen.classList.remove('active'); });
+
+window.openAlchemy = function() {
+  let html = `<p style="font-size:12px;color:#888;margin-bottom:8px;">炼丹房 · 按配方消耗材料即可炼制（材料来自灵田 / 挖矿 / 打怪）</p>`;
+  // 已持有丹药一览
+  html += `<p style="font-size:12px;color:#555;margin-bottom:8px;">持有：` +
+    PILLS.map(p => `${p.name}×${pillQty(p.id)}`).join('　') + `</p>`;
+  html += `<div class="skill-list">`;
+  PILLS.forEach(p => {
+    const ok = matHas(p.recipe);
+    const canUse = (p.use === 'manual') ? `<button class="action-btn" style="width:auto;padding:4px 10px;margin-left:6px;background:#8a7040;" ${pillQty(p.id) <= 0 ? 'disabled' : ''} onclick="usePill('${p.id}')">服用</button>` : '';
+    html += `<div class="skill-item">
+      <div class="skill-name">${p.name} <span style="font-size:11px;color:#888;">【${p.cat}】</span></div>
+      <div class="skill-desc">${p.desc}</div>
+      <div style="font-size:11px;color:#b8860b;margin-top:4px;">配方：${recipeText(p.recipe)}　（持有 ${pillQty(p.id)}）</div>
+      <div style="display:flex;gap:6px;margin-top:6px;">
+        <button class="action-btn" style="flex:1;" ${ok ? '' : 'disabled'} onclick="craftPill('${p.id}')">炼制</button>${canUse}
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+  showModal('炼丹房', html, '关闭');
+}
+
+window.craftPill = function(id) {
+  const p = pillObj(id); if (!p) return;
+  if (!matHas(p.recipe)) { toast('材料不足：' + recipeText(p.recipe)); return; }
+  matPay(p.recipe); pillAdd(id, 1);
+  toast(`炼成一颗【${p.name}】！`);
+  render();
+  setTimeout(() => { openAlchemy(); }, 80);
+}
+
+window.usePill = function(id) {
+  const p = pillObj(id); if (!p) return;
+  if (pillQty(id) <= 0) { toast('没有这种丹药'); return; }
+  if (p.effect.type === 'expGain') {
+    pillUse1(id);
+    const g = Math.floor(need() * 0.5);
+    state.exp += g;
+    toast(`服下聚气丹，修为 +${g}`);
+  } else if (p.effect.type === 'permAtkHp') {
+    pillUse1(id);
+    state.pillBonus = state.pillBonus || { atk: 0, hp: 0 };
+    state.pillBonus.atk += p.effect.atk || 0;
+    state.pillBonus.hp += p.effect.hp || 0;
+    toast(`服下洗髓丹，永久 攻击+${p.effect.atk} 气血+${p.effect.hp}！`);
+  } else {
+    toast('这种丹药需在突破/战斗中生效');
+    return;
+  }
+  render();
+  setTimeout(() => { openAlchemy(); }, 80);
+}
+
+// 向后兼容旧接口
+window.makePill = function() { craftPill('breakthrough'); }
+
+window.openFarm = function() {
+  const farmServants = (state.servants || []).filter(s => s.job === 'farm');
+  let rate = 0; farmServants.forEach(s => rate += servantTierObj(s.tier).mul);
+  const hasServant = farmServants.length > 0;
+  let servantHtml;
+  if (hasServant) {
+    servantHtml = `<p style="font-size:12px;color:#3a5f50;">👨‍🌾 打理灵田的仆人：<b>${farmServants.length}</b> 人（总倍率 ×${rate.toFixed(1)}）</p>
+      <p style="font-size:12px;color:#3a5f50;">仆人正在<b>自动收获</b>：灵田每积累灵草，仆人会持续替你收下，无需手动点击。</p>
+      <p style="font-size:12px;color:#888;">仆人名单：${farmServants.map(s=>`${s.name}(${s.tier})`).join('、')}</p>`;
+  } else {
+    servantHtml = `<p style="font-size:12px;color:#a55;">当前没有仆人打理灵田（去宗门→杂役堂把仆人派到灵田可自动收获）。</p>`;
+  }
+  let html = `
+    <p>灵田正在自动吸收天地灵气。</p>
+    <p>当前可收获灵草：<b>${state.farmReady}</b> 株 (上限50)</p>
+    <p style="font-size:12px;color:#666;margin:6px 0;">灵草库存：<b>${state.herbs}</b> 株</p>
+    <div style="border-top:1px dashed #ddd;padding-top:8px;margin-top:6px;">${servantHtml}</div>
+    <button class="action-btn" style="width:100%; margin-top:15px; height:40px;" onclick="harvestFarm()" ${state.farmReady === 0 ? 'disabled' : ''}>立即收获</button>
+  `;
+  showModal('灵田', html, '关闭');
+}
+
+window.openArray = function() {
+  const nextCost = state.arrayLevel * 100;
+  const arrServants = (state.servants || []).filter(s => s.job === 'array');
+  let aRate = 0; arrServants.forEach(s => aRate += servantTierObj(s.tier).mul);
+  let servantHtml;
+  if (arrServants.length > 0) {
+    servantHtml = `<p style="font-size:12px;color:#3a5f50;">🧘 看守聚灵阵的仆人：<b>${arrServants.length}</b> 人（总倍率 ×${aRate.toFixed(1)}）</p>
+      <p style="font-size:12px;color:#3a5f50;">仆人持续为聚灵阵聚气，额外贡献约 <b>+${aRate.toFixed(1)}</b> 修为/秒。</p>
+      <p style="font-size:12px;color:#888;">仆人名单：${arrServants.map(s=>`${s.name}(${s.tier})`).join('、')}</p>`;
+  } else {
+    servantHtml = `<p style="font-size:12px;color:#a55;">当前没有仆人看守聚灵阵（去宗门→杂役堂把仆人派到聚灵阵可额外聚气）。</p>`;
+  }
+  let html = `
+    <p>聚灵阵等级：<b>${state.arrayLevel}</b> 级</p>
+    <p>当前打坐速度加成：+${((state.arrayLevel-1)*1.5).toFixed(1)} 修为/秒</p>
+    <div style="border-top:1px dashed #ddd;padding-top:8px;margin-top:6px;">${servantHtml}</div>
+    <button class="action-btn" style="width:100%; margin-top:15px; height:40px;" onclick="upgradeArray()">升级聚灵阵 (消耗 ${nextCost} 灵石)</button>
+  `;
+  showModal('聚灵阵', html, '关闭');
+}
+
+window.makePill = function() {
+  if (state.herbs >= 3) {
+    state.herbs -= 3; state.pills += 1;
+    toast('炼成一颗破境丹！');
+    $('globalModal').classList.remove('active');
+    setTimeout(() => { openAlchemy(); }, 100); 
+    render();
+  } else { toast('灵草不足，去灵田收获吧！'); }
+}
+
+/* ================= 洞府·矿洞（挂机产矿） ================= */
+window.openMine = function() {
+  const a = state.mineAcc || { xuantie: 0, lingjing: 0, zhusha: 0, lingye: 0 };
+  let html = `<p style="font-size:12px;color:#888;margin-bottom:8px;">矿洞在后台自动开采，随时来收取（不收取不会丢）。</p>
+    <p style="font-size:13px;">待收取：</p>
+    <p style="font-size:13px;line-height:1.9;">玄铁 ×<b>${Math.floor(a.xuantie)}</b><br>朱砂 ×<b>${Math.floor(a.zhusha)}</b><br>灵晶 ×<b>${Math.floor(a.lingjing)}</b><br>灵液 ×<b>${Math.floor(a.lingye)}</b></p>
+    <p style="font-size:12px;color:#555;margin-top:8px;">已持有：玄铁×${matQty('xuantie')}　灵晶×${matQty('lingjing')}　朱砂×${matQty('zhusha')}　灵液×${matQty('lingye')}</p>
+    <p style="font-size:12px;color:#3a5f50;margin-top:6px;">矿石用途：炼丹材料（玄铁→筑基丹/洗髓丹，灵晶→渡劫丹…）</p>
+    <button class="action-btn" style="width:100%;margin-top:14px;height:40px;" onclick="collectMine()">收取矿石</button>`;
+  showModal('矿洞', html, '关闭');
+}
+window.collectMine = function() {
+  const a = state.mineAcc || {};
+  let got = [];
+  ['xuantie','zhusha','lingjing','lingye'].forEach(k => {
+    const n = Math.floor(a[k] || 0);
+    if (n > 0) { matAdd(k, n); a[k] -= n; got.push(`${matName(k)}×${n}`); }
+  });
+  if (got.length === 0) { toast('暂无可收取的矿石'); return; }
+  toast('收取矿石：' + got.join('、'));
+  render();
+  $('globalModal').classList.remove('active');
+}
+// 矿洞产出结算（主循环调用）：每秒累积
+function mineTick(dtSec) {
+  state.mineAcc = state.mineAcc || { xuantie: 0, lingjing: 0, zhusha: 0, lingye: 0 };
+  const a = state.mineAcc;
+  a.xuantie += 0.30 * dtSec;
+  a.zhusha  += 0.10 * dtSec;
+  a.lingjing += 0.02 * dtSec;
+  a.lingye  += 0.004 * dtSec;
+}
+
+window.harvestFarm = function() {
+  if (state.farmReady > 0) {
+    state.herbs += state.farmReady;
+    toast(`收获了 ${state.farmReady} 株灵草！`);
+    state.farmReady = 0;
+    $('globalModal').classList.remove('active');
+    render();
+  }
+}
+
+window.upgradeArray = function() {
+  let nextCost = state.arrayLevel * 100;
+  if (state.stone >= nextCost) {
+    state.stone -= nextCost;
+    state.arrayLevel++;
+    toast('聚灵阵升级成功！打坐速度提升。');
+    $('globalModal').classList.remove('active');
+    setTimeout(() => { openArray(); }, 100);
+    render();
+  } else {
+    toast('灵石不足！');
+  }
+}
+
+/* ================= 宗门·杂役堂（仆人） ================= */
+const SERVANT_TIERS = [
+  { tier: '凡仆', mul: 1.0, w: 50, color: '#8a8a8a' },
+  { tier: '灵仆', mul: 1.5, w: 30, color: '#3cb371' },
+  { tier: '道仆', mul: 2.2, w: 15, color: '#4a9eff' },
+  { tier: '仙仆', mul: 3.0, w: 5,  color: '#b8860b' }
+];
+const SERVANT_MAX = 6;
+const SERVANT_NAMES = ['阿福','小青','白石','墨羽','金蟾','木灵','玄一','秋水','云松','星禾'];
+function servantRecruitCost(){ return 80 + 40 * state.servants.length; }   // 越招越贵
+function rollServantTier(){
+  const tot = SERVANT_TIERS.reduce((s,t)=>s+t.w,0); let r = Math.random()*tot;
+  for (const t of SERVANT_TIERS){ if(r < t.w) return t; r -= t.w; } return SERVANT_TIERS[0];
+}
+function servantTierObj(tier){ return SERVANT_TIERS.find(t=>t.tier===tier) || SERVANT_TIERS[0]; }
+// 岗位定义
+const SERVANT_JOBS = { farm:'打理灵田', array:'看守聚灵阵', alchemy:'帮忙炼丹', mine:'帮忙挖矿' };
+function jobName(j){ return SERVANT_JOBS[j] || '打理灵田'; }
+function hasActiveJob(s){ return s.job === 'farm' || s.job === 'array' || s.job === 'alchemy' || s.job === 'mine'; }
+// 某岗位的总资质倍率
+function servJobRate(job){ let r=0; (state.servants||[]).forEach(s=>{ if(s.job===job) r += servantTierObj(s.tier).mul; }); return r; }
+// 炼丹仆：定时自动炼一颗“有材料且持有未满”的丹药（优先高级）
+let _alchemyT = 0;
+function servantAutoAlchemy(){
+  const rate = servJobRate('alchemy'); if (rate <= 0) { return; }
+  _alchemyT += 1;
+  const interval = Math.max(3, Math.round(5 / rate));   // 资质越高越快（3~5秒）
+  if (_alchemyT < interval) return;
+  _alchemyT = 0;
+  // 逐个试，炼一颗“有材料且持有未满 99”的丹药
+  for (const p of PILLS) {
+    if (pillQty(p.id) >= 99) continue;
+    if (matHas(p.recipe)) { matPay(p.recipe); pillAdd(p.id, 1); return; }
+  }
+}
+// 聚灵：每秒额外修为（灵田/聚灵阵两类仆人都参与聚灵，资质决定贡献）
+function servantRate(){
+  let r = 0;
+  (state.servants||[]).forEach(s => { r += 1.0 * servantTierObj(s.tier).mul; });
+  return r;
+}
+window.openServantHall = function(){
+  // 宗门杂役堂：只负责招募
+  const cost = servantRecruitCost();
+  const full = state.servants.length >= SERVANT_MAX;
+  const farmCnt = state.servants.filter(s=>s.job==='farm').length;
+  const arrayCnt = state.servants.filter(s=>s.job==='array').length;
+  let html = `<p style="font-size:12px;color:#888;margin-bottom:6px;">杂役堂·招募仆人（派工请到「洞府→仆役房」）</p>
+    <p style="font-size:13px;margin-bottom:4px;">当前贡献：<b>${state.contrib}</b>　仆人：<b>${state.servants.length}/${SERVANT_MAX}</b></p>
+    <p style="font-size:12px;color:#3a5f50;margin-bottom:10px;">在岗：灵田 ${farmCnt} 人 · 聚灵阵 ${arrayCnt} 人</p>
+    <button class="action-btn" style="width:100%;" ${(full||state.contrib<cost)?'disabled':''} onclick="recruitServant()">招募仆人（消耗 ${cost} 贡献）${full?' · 已满员':''}</button>`;
+  showModal('杂役堂', html, '关闭');
+};
+// 洞府·仆役房：查看全部仆人 + 派工分配
+window.openServantRoom = function(){
+  const cnt = j => state.servants.filter(s=>s.job===j).length;
+  let list = '';
+  if (state.servants.length === 0){
+    list = `<p style="text-align:center;color:#999;font-size:12px;margin:14px 0;">尚无仆人，先去「宗门→杂役堂」招募。</p>`;
+  } else {
+    list = `<div class="skill-list" style="margin-top:6px;">` + state.servants.map(s => {
+      const t = servantTierObj(s.tier);
+      const jn = jobName(s.job);
+      const jb = (job) => `<button class="action-btn" style="flex:1;font-size:11px;padding:4px 2px;${s.job===job?'background:#3a5f50;':''}" onclick="assignServant(${s.id},'${job}')">${jobName(job)}</button>`;
+      return `<div class="skill-item">
+        <div class="skill-name">${s.name} <span style="color:${t.color};font-size:12px;">【${s.tier}·×${t.mul}】</span></div>
+        <div class="skill-desc">当前：${jn}</div>
+        <div style="display:flex;gap:4px;margin-top:8px;flex-wrap:wrap;">${jb('farm')}${jb('array')}${jb('alchemy')}${jb('mine')}</div>
+      </div>`;
+    }).join('') + `</div>`;
+  }
+  let html = `<p style="font-size:12px;color:#888;margin-bottom:6px;">洞府·仆役房（在这里给仆人分配差事）</p>
+    <p style="font-size:12px;color:#3a5f50;margin-bottom:8px;">在岗：灵田 ${cnt('farm')} · 聚灵阵 ${cnt('array')} · 炼丹 ${cnt('alchemy')} · 挖矿 ${cnt('mine')}</p>
+    <p style="font-size:11px;color:#888;margin-bottom:8px;">作用：灵田=自动收草；聚灵阵=占位；炼丹=自动炼已有材料的丹药；挖矿=额外产矿</p>
+    ${list}`;
+  showModal('仆役房', html, '关闭');
+};
+window.recruitServant = function(){
+  const cost = servantRecruitCost();
+  if (state.servants.length >= SERVANT_MAX){ toast('仆人名额已满'); return; }
+  if (state.contrib < cost){ toast('贡献不足'); return; }
+  state.contrib -= cost;
+  const t = rollServantTier();
+  const name = SERVANT_NAMES[state.servantSeq % SERVANT_NAMES.length] || ('仆人' + state.servantSeq);
+  state.servants.push({ id: state.servantSeq++, name: name, tier: t.tier, job: 'farm' });
+  toast(`招募到【${name}】·${t.tier}（×${t.mul}）`);
+  render();
+  setTimeout(() => { openServantHall(); }, 80);
+};
+window.assignServant = function(id, job){
+  const s = state.servants.find(x => x.id === id); if (!s) return;
+  s.job = job;
+  toast(`${s.name} 已派往「${jobName(job)}」`);
+  render();
+  saveState();
+  setTimeout(() => { openServantRoom(); }, 80);
+};
+
+/* ================= 新手引导 / 指引 ================= */
+window.openGuide = function(){
+  let html = `
+    <p style="font-size:13px;line-height:1.9;">
+    <b style="color:#3a5f50;">① 修炼突破</b>：修为自动涨，够了一键「突破」升境界；大境界（炼气九→筑基…）要对应突破丹（筑基丹/结金丹…），去炼丹房炼。<br>
+    <b style="color:#3a5f50;">② 寿元</b>：会随年月变老，<b>突破能延寿</b>；寿元耗尽会转世（重置境界、保留物资，每世+10%修炼）。<br>
+    <b style="color:#3a5f50;">③ 历练</b>：进「历练」选地图，有怪的房间会开战；打不过会退回；击杀掉落灵石/材料/装备。<b>击败头目=通关</b>，通关后才能挂机扫荡。<br>
+    <b style="color:#3a5f50;">④ 洞府</b>：灵田产灵草、矿洞产矿、炼丹房炼丹药；把仆人派到对应岗位会自动干活。<br>
+    <b style="color:#3a5f50;">⑤ 宗门</b>：任务大殿做宗门杂务赚贡献 → 宗门大殿花贡献升身份（带特权）→ 藏经阁换功法、灵兽园买灵宠。<br>
+    <b style="color:#3a5f50;">⑥ 装备</b>：打怪掉装备，点人物面板的格子可穿/换/强化；套装与品质会加成战力。<br>
+    </p>
+    <p style="font-size:11px;color:#999;margin-top:8px;">随时可点右上角「指引」再看一遍。</p>`;
+  showModal('新手指引', html, '知道了');
+  state.guided = true; saveState();
+};
+// 首次进入自动弹一次
+function maybeFirstGuide(){
+  try { if (!state.guided) setTimeout(() => { if (!state.guided) openGuide(); }, 1200); } catch(e){}
+}
+
+/* ================= 测试面板（仅测试用，正式版删除入口按钮即可） ================= */
+window.openTestPanel = function() {
+  // 每个大境界首层的 level：炼气1 筑基10 金丹19 元婴28 出窍37
+  let realmBtns = '';
+  let acc = 0;
+  BIG_REALMS.forEach((b, bi) => {
+    acc += b.need.length;
+    const firstLv = acc - b.need.length + 1;
+    realmBtns += `<button class="action-btn" style="flex:1;min-width:30%;font-size:12px;padding:6px 2px;" onclick="tpFill(${firstLv})">${b.name}</button>`;
+  });
+  let html = `
+    <p style="font-size:12px;color:#888;margin-bottom:8px;">一键拉等级/资源，方便测试。改动会自动存档。</p>
+    <p style="font-size:12px;color:#555;margin:6px 0 4px;">拉到大境界首层：</p>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">${realmBtns}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      <button class="action-btn" style="flex:1;min-width:46%;background:#8a7040;" onclick="tpMats()">材料/丹药/矿洞拉满</button>
+      <button class="action-btn" style="flex:1;min-width:46%;background:#8a7040;" onclick="tpServants()">加 3 个仆人</button>
+      <button class="action-btn" style="flex:1;min-width:46%;background:#8a3c3c;" onclick="tpAge()">寿元快进到将尽</button>
+      <button class="action-btn" style="flex:1;min-width:46%;background:#7d8aa0;" onclick="tpAll()">全部一键(满级)</button>
+      <button class="action-btn" style="flex:1;min-width:46%;background:#a55;" onclick="tpWipe()">清档重开(新号)</button>
+    </div>
+    <p style="font-size:11px;color:#aaa;margin-top:12px;">当前：境界 ${realmName()}（Lv.${state.level}/${MAX_LEVEL}）· 寿元 ${Math.floor(state.age)}/${Math.floor(state.lifespan)} 岁 · 轮回 ${state.rebirth||0} 世 · 贡献 ${state.contrib}</p>`;
+  showModal('测试面板', html, '关闭');
+}
+// 寿元快进：把年龄推到只差 3 年满寿元，便于测转世
+window.tpAge = function(){
+  state.age = Math.max(16, (state.lifespan || 80) - 3);
+  state.ageAcc = LIFESPAN_YEAR_SEC - 60;   // 60 秒后到 1 岁
+  state._lifeWarned = false;
+  render(); toast('寿元已快进到 ' + Math.floor(state.age) + '/' + Math.floor(state.lifespan) + ' 岁');
+  setTimeout(() => { openTestPanel(); }, 60);
+};
+// 清档重开：删存档并刷新到新号
+window.tpWipe = function(){
+  try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem('lastSaveTime'); } catch(e){}
+  location.reload();
+};
+window.tpFill = function(lv){
+  state.level = lv; state.exp = 0;
+  state.rate = 2 + (lv - 1);         // 基础速率随等级补一点
+  state.stone = 99999; state.jade = 999; state.herbs = 999;
+  state.contrib = 99999; state.stones = 999;
+  render();
+  toast('已拉到 ' + realmName());
+  setTimeout(() => { openTestPanel(); }, 60);
+};
+// 材料 / 丹药 / 矿洞
+window.tpMats = function(){
+  state.herbs = Math.max(state.herbs || 0, 999);
+  state.mats = { lingzhi:99, xuantie:99, lingjing:99, zhusha:99, shougu:99, yaodan:99, dunang:99, qiannian:99, dujiehua:99, lingye:99 };
+  state.pills = 99;
+  const pb = {}; PILLS.forEach(p => { if (p.id !== 'breakthrough') pb[p.id] = 99; });
+  state.pillBag = pb;
+  state.mineAcc = { xuantie:200, lingjing:20, zhusha:50, lingye:5 };
+  render();
+  toast('材料/丹药/矿石已拉满');
+  setTimeout(() => { openTestPanel(); }, 60);
+};
+// 加 3 个仆人（各资质各一个，方便看效果）
+window.tpServants = function(){
+  const tiers = ['凡仆','灵仆','道仆'];
+  state.servants = state.servants || [];
+  for (let i = 0; i < 3; i++) {
+    if (state.servants.length >= SERVANT_MAX) break;
+    state.servants.push({ id: state.servantSeq++, name: '测试仆' + (i + 1), tier: tiers[i % tiers.length], job: i === 0 ? 'array' : 'farm' });
+  }
+  render();
+  toast('已加仆人（共 ' + state.servants.length + '）');
+  setTimeout(() => { openTestPanel(); }, 60);
+};
+// 全部一键：拉满级 + 资源 + 仆人
+window.tpAll = function(){ tpFill(MAX_LEVEL); tpMats(); tpServants(); setTimeout(() => { openTestPanel(); }, 120); };
+
+/* ================= 面板 ================= */
+$('btn-ui-char').addEventListener('click', () => {
+  const stats = getStats();
+  const eq = state.equipments;
+  let wAtk=0, hDef=0, aDef=0, sHp=0, nAtk=0, rAtk=0, totalAtkAdd=0, totalDefAdd=0;
+  if (eq.weapon) wAtk = Math.round((eq.weapon.atk||0)*eqMult(eq.weapon));
+  if (eq.head) hDef = Math.round((eq.head.def||0)*eqMult(eq.head));
+  if (eq.armor) aDef = Math.round((eq.armor.def||0)*eqMult(eq.armor));
+  if (eq.shoes) sHp = Math.round((eq.shoes.hp||0)*eqMult(eq.shoes));
+  if (eq.necklace) nAtk = Math.round((eq.necklace.atk||0)*eqMult(eq.necklace));
+  if (eq.ring) rAtk = Math.round((eq.ring.atk||0)*eqMult(eq.ring));
+  
+  totalAtkAdd = wAtk + nAtk + rAtk;
+  totalDefAdd = hDef + aDef;
+  // 槽位小工具：显示 +强化等级 与 强化后数值
+  const slotLv = k => (eq[k] && eqLvl(eq[k])>0) ? ` +${eqLvl(eq[k])}` : '';
+  const slotVal = (k, prop, unit) => eq[k] ? '+'+Math.round((eq[k][prop]||0)*eqMult(eq[k])*eqQualityMul(eq[k]))+unit : '未装备';
+  // 槽位品质描边色
+  const slotBorder = k => eq[k] && eq[k].q ? `style="border-color:${EQ_Q[eq[k].q].color};border-style:solid;"` : '';
+  // 套装汇总
+  const _sb = eqSetBonus();
+  const setSummary = Object.keys(_sb.cnt).map(s=>{
+    const n=_sb.cnt[s]; const def=EQ_SETS[s]; if(!def) return '';
+    const b = n>=6?def.b6:(n>=3?def.b3:null);
+    return `${s} ${n}/6${b?`（+攻击${Math.round(b.atk*100)}% 血${Math.round(b.hp*100)}%）`:''}`;
+  }).join('　');
+
+  let html = `
+    <div class="char-layout">
+      <div class="paper-doll">
+        <div class="char-silhouette"></div>
+        <div class="equip-slot slot-weapon ${eq.weapon ? 'has-item' : ''}" ${slotBorder('weapon')} onclick="openEquipSlot('weapon')">${eq.weapon ? eq.weapon.name+slotLv('weapon') : '武器'}<span>${slotVal('weapon','atk','攻')}</span></div>
+        <div class="equip-slot slot-armor ${eq.armor ? 'has-item' : ''}" ${slotBorder('armor')} onclick="openEquipSlot('armor')">${eq.armor ? eq.armor.name+slotLv('armor') : '道袍'}<span>${slotVal('armor','def','防')}</span></div>
+        <div class="equip-slot slot-shoes ${eq.shoes ? 'has-item' : ''}" ${slotBorder('shoes')} onclick="openEquipSlot('shoes')">${eq.shoes ? eq.shoes.name+slotLv('shoes') : '鞋子'}<span>${slotVal('shoes','hp','血')}</span></div>
+        <div class="equip-slot slot-head ${eq.head ? 'has-item' : ''}" ${slotBorder('head')} onclick="openEquipSlot('head')">${eq.head ? eq.head.name+slotLv('head') : '头冠'}<span>${slotVal('head','def','防')}</span></div>
+        <div class="equip-slot slot-necklace ${eq.necklace ? 'has-item' : ''}" ${slotBorder('necklace')} onclick="openEquipSlot('necklace')">${eq.necklace ? eq.necklace.name+slotLv('necklace') : '项链'}<span>${slotVal('necklace','atk','攻')}</span></div>
+        <div class="equip-slot slot-ring ${eq.ring ? 'has-item' : ''}" ${slotBorder('ring')} onclick="openEquipSlot('ring')">${eq.ring ? eq.ring.name+slotLv('ring') : '戒指'}<span>${slotVal('ring','atk','攻')}</span></div>
+      </div>
+      <div class="stats-panel">
+        <div class="power-box"><div class="lbl">综合战力</div><div class="val">${stats.power}</div></div>
+        <div class="stat-row"><span class="stat-label">境界</span><span class="stat-val" style="font-size:11px;">${realmName()}</span></div>
+        <div class="stat-row"><span class="stat-label">气血</span><span class="stat-val">${stats.hp}</span></div>
+        <div class="stat-row"><span class="stat-label">攻击</span><span class="stat-val">${stats.atk}${totalAtkAdd>0?`<span class="stat-add">+${totalAtkAdd}</span>`:''}</span></div>
+        <div class="stat-row"><span class="stat-label">防御</span><span class="stat-val">${stats.def}${totalDefAdd>0?`<span class="stat-add">+${totalDefAdd}</span>`:''}</span></div>
+        <div class="stat-row"><span class="stat-label">暴击</span><span class="stat-val" style="font-size:12px;">${(stats.crit*100).toFixed(0)}%</span></div>
+        ${setSummary?`<div class="stat-row" style="font-size:10px;"><span class="stat-label" style="font-size:10px;">套装</span><span class="stat-val" style="font-size:10px;color:#8b5a2b;">${setSummary}</span></div>`:''}
+        <div class="stat-row"><span class="stat-label">寿元</span><span class="stat-val" style="font-size:12px;color:${((state.lifespan||80)-state.age)<=10?'#c0392b':'#333'};">${Math.floor(state.age)} / ${Math.floor(state.lifespan)} 岁</span></div>
+        <div class="stat-row"><span class="stat-label">历法</span><span class="stat-val" style="font-size:12px;">第 ${state.calYear||1} 年 · 第 ${state.calMonth||1} 月</span></div>
+        ${state.rebirth>0?`<div class="stat-row"><span class="stat-label">轮回</span><span class="stat-val" style="font-size:12px;color:#b8860b;">第 ${state.rebirth} 世 · 修炼+${state.rebirth*10}%</span></div>`:''}
+      </div>
+    </div>
+    <div style="text-align:center; margin-top:12px;">
+      <button class="action-btn" onclick="openSalvage()">分解装备（换强化石）</button>
+    </div>
+    <div style="text-align:center; font-size:10px; color:#aaa; margin-top:10px;">点击左侧槽位可强化 / 卸下装备　·　强化石：<b style="color:#b8860b">${state.stones}</b></div>
+  `;
+  showModal('人物属性', html, '关闭');
+});
+
+$('btn-ui-skill').addEventListener('click', () => {
+  let html = `<p style="font-size:12px;color:#888;margin-bottom:8px;">主修功法可提供修炼加成（一次只能主修一本）</p>`;
+  if (state.skills.length === 0) {
+    html += `<p style="font-size:12px;color:#999;text-align:center;margin-top:20px;">尚未领悟任何功法。<br>去清风山探索、或藏经阁兑换。</p>`;
+  } else {
+    html += `<div class="skill-list">`;
+    state.skills.forEach(s => {
+      const db = SKILL_DB[s.name] || { rank:'凡人', type:'active', desc:'' };
+      const isMain = (state.mainSkill === s.name);
+      const isPassive = db.type === 'passive';
+      const rankTag = `<span style="color:#b8860b;font-size:11px;">【${db.rank}】</span>`;
+      const typeTag = `<span style="color:${isPassive?'#3a5f50':'#4a9eff'};font-size:11px;">${isPassive?'主修·被动':'主动'}</span>`;
+      let btn = '';
+      if (isPassive) {
+        btn = isMain
+          ? `<button class="action-btn" style="width:100%;margin-top:6px;background:#8a8a8a;" onclick="setMainSkill('')">取消主修</button>`
+          : `<button class="action-btn" style="width:100%;margin-top:6px;" onclick="setMainSkill('${s.name}')">设为主修</button>`;
+      }
+      html += `<div class="skill-item">
+        <div class="skill-name">${s.name} ${rankTag} ${typeTag} ${isMain?'<span style="color:#3a5f50;font-size:11px;">（主修中）</span>':''}</div>
+        <div class="skill-desc">${db.desc || s.desc}</div>
+        ${btn}
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  showModal('已学功法', html, '关闭');
+});
+
+window.setMainSkill = function(name){
+  state.mainSkill = name || null;
+  toast(name ? `已主修《${name}》` : '已取消主修');
+  render(); saveState();
+  setTimeout(() => { $('btn-ui-skill').click(); }, 60);
+};
+
+$('btn-ui-bag').addEventListener('click', () => {
+  let html = `<div class="bag-grid">`;
+  if (state.backpack.length === 0) {
+    html += `<p style="font-size:12px;color:#999; grid-column: span 4;">背包空空如也</p>`;
+  } else {
+    state.backpack.forEach((item, idx) => {
+      const info = bagItemInfo(item);
+      html += `<div class="bag-slot" onclick="useBagItem(${idx})">${item.name}<span class="lbl">${info.label}</span></div>`;
+    });
+  }
+  html += `</div>`;
+  showModal('物品背包', html, '关闭');
+});
+
+// 背包物品类型判定：装备 / 功法残页 / 其它
+function bagItemInfo(item){
+  if (item && (item.atk || item.def || item.hp)) return { label: '点击穿戴', kind: 'equip' };
+  if (item && (item.type === 'recipe' || /残页|秘籍|功法/.test(item.name || ''))) return { label: '点击参悟', kind: 'learn' };
+  return { label: '点击查看', kind: 'view' };
+}
+// 功法残页 → 对应功法
+const RECIPE_BOOK = {
+  '烈火咒残页': { name: '烈火咒', desc: '主动：战斗中概率触发，造成50%额外伤害。' }
+};
+window.useBagItem = function(idx){
+  const item = state.backpack[idx]; if (!item) return;
+  const info = bagItemInfo(item);
+  if (info.kind === 'equip') { equipItem(idx); return; }
+  if (info.kind === 'learn') { learnRecipe(idx); return; }
+  // 其它物品：仅查看
+  toast(`【${item.name}】暂时用不上`);
+};
+
+window.learnRecipe = function(idx){
+  const item = state.backpack[idx]; if (!item) return;
+  const rec = RECIPE_BOOK[item.name];
+  if (!rec) { toast(`参悟了【${item.name}】，暂无所获`); return; }
+  if (state.skills.find(s => s.name === rec.name)) {
+    // 已学会：残页作废，避免背包堆积
+    state.backpack.splice(idx, 1);
+    toast(`【${rec.name}】你已经领悟过了`);
+  } else {
+    state.skills.push({ name: rec.name, desc: rec.desc });
+    state.backpack.splice(idx, 1);
+    toast(`参悟【${item.name}】，领悟了【${rec.name}】！`);
+  }
+  $('globalModal').classList.remove('active');
+  render();
+  setTimeout(() => { $('btn-ui-bag').click(); }, 100);   // 刷新背包
+};
+
+window.equipItem = function(idx) {
+  const item = state.backpack[idx];
+  const slot = item.type; 
+  if (state.equipments[slot]) state.backpack.push(state.equipments[slot]);
+  state.equipments[slot] = item; 
+  state.backpack.splice(idx, 1);
+  toast(`装备了 ${item.name}`);
+  $('globalModal').classList.remove('active');
+  setTimeout(() => { $('btn-ui-char').click(); }, 100);
+}
+
+window.unequip = function(slot) {
+  if (!state.equipments[slot]) return;
+  state.backpack.push(state.equipments[slot]);
+  state.equipments[slot] = null;
+  toast('已卸下装备');
+  $('globalModal').classList.remove('active');
+  setTimeout(() => { $('btn-ui-char').click(); }, 100);
+}
+
+/* ================= 剧情 MUD 地图系统 & 巡逻 ================= */
+const mapScreen = $('mapScreen');
+const combatScreen = $('combatScreen');
+
+let currentMap = 'qingfeng';
+const MAPS = {
+  'qingfeng': {
+    title: '清风山', startNode: 'gate',
+    rooms: {
+      'gate':    { x: 1, y: 5, name: '⛩️ 山门', explored: true,  items: [] },
+      'path':    { x: 3, y: 5, name: '🪨 山道', explored: false, items: ['山魈'] },
+      'square':  { x: 5, y: 5, name: '🍂 广场', explored: false, items: ['山魈'] },
+      'yard':    { x: 1, y: 4, name: '🧹 柴房', explored: false, items: ['山魈'] },
+      'beast':   { x: 3, y: 4, name: '🐺 灵兽栏', explored: false, items: ['妖化狂狼'] },
+      'garden':  { x: 5, y: 4, name: '🌱 药圃', explored: false, type: 'herb', items: [] },
+      'book':    { x: 1, y: 3, name: '📖 藏经阁', explored: false, items: ['师兄的尸体'] },
+      'hall':    { x: 3, y: 3, name: '🏯 大殿', explored: false, items: ['被夺舍的掌门'] },
+      'deep':    { x: 5, y: 3, name: '🌫️ 后山深处', explored: false, items: ['山魈'] },
+      'arena':   { x: 1, y: 2, name: '⚔️ 演武场', explored: false, items: ['妖化狂狼'] },
+      'back':    { x: 3, y: 2, name: '🌿 后山', explored: false, type: 'herb', items: [] },
+    },
+    edges: [
+      ['gate','path'], ['path','square'],
+      ['gate','yard'], ['path','beast'], ['square','garden'],
+      ['yard','beast'], ['beast','garden'],
+      ['yard','book'], ['beast','hall'], ['garden','deep'],
+      ['book','hall'], ['hall','deep'],
+      ['book','arena'], ['hall','back'], ['arena','back']
+    ]
+  },
+  'heifeng': {
+    title: '黑风寨', startNode: 'entrance',
+    rooms: {
+      'entrance': { x: 3, y: 5, name: '🚪 寨门', explored: true, items: [] },
+      'path':     { x: 3, y: 4, name: '🪵 寨道', explored: false, items: ['黑风喽啰'] },
+      'tower':    { x: 1, y: 4, name: '🗼 瞭望塔', explored: false, items: ['黑风喽啰'] },
+      'yard':     { x: 5, y: 4, name: '⚔️ 演武场', explored: false, items: ['黑风悍匪'] },
+      'cage':     { x: 1, y: 3, name: '🕳️ 牢房', explored: false, items: [] },
+      'hall':     { x: 3, y: 3, name: '🏴 聚义厅', explored: false, items: ['黑风寨主'] },
+      'store':    { x: 5, y: 3, name: '📦 库房', explored: false, type: 'herb', items: [] },
+      'back':     { x: 2, y: 2, name: '🏕️ 后寨', explored: false, items: ['黑风悍匪'] },
+      'peak':     { x: 4, y: 2, name: '⛰️ 寨顶', explored: false, type: 'herb', items: ['黑风喽啰'] },
+    },
+    edges: [
+      ['entrance','path'], ['path','tower'], ['path','yard'],
+      ['tower','cage'], ['path','hall'], ['yard','store'],
+      ['cage','back'], ['hall','back'], ['hall','peak'], ['store','peak'], ['back','peak']
+    ]
+  },
+  'luoxia': {
+    title: '落霞谷', startNode: 'entrance',
+    rooms: {
+      'entrance': { x: 3, y: 5, name: '🌄 谷口', explored: true, items: [] },
+      'stream':   { x: 3, y: 4, name: '💧 毒溪', explored: false, items: ['毒蜘蛛'] },
+      'forest':   { x: 1, y: 4, name: '🕸️ 毒蛛林', explored: false, items: ['毒蜘蛛'] },
+      'camp':     { x: 5, y: 4, name: '⛺ 邪修营地', explored: false, items: ['邪修喽啰'] },
+      'grove':    { x: 1, y: 3, name: '🌲 枯木林', explored: false, items: ['毒蜘蛛'] },
+      'altar':    { x: 3, y: 3, name: '🩸 血祭坛', explored: false, items: ['谷主·血手人屠'] },
+      'cave':     { x: 5, y: 3, name: '🦴 尸洞', explored: false, items: ['邪修喽啰'] },
+      'field':    { x: 2, y: 2, name: '🌫️ 毒瘴原', explored: false, type: 'herb', items: [] },
+      'summit':   { x: 4, y: 2, name: '🏔️ 谷顶', explored: false, type: 'herb', items: ['邪修喽啰'] },
+    },
+    edges: [
+      ['entrance','stream'], ['stream','forest'], ['stream','camp'],
+      ['forest','grove'], ['stream','altar'], ['camp','cave'],
+      ['grove','field'], ['altar','field'], ['altar','summit'], ['cave','summit'], ['field','summit']
+    ]
+  }
+};
+
+let playerPos = 'gate';let currentCombatEvent = null;
+let isPatrolling = false;
+let patrolTimer = null;
+let herbCooldown = 0;
+let isSweeping = false;   // 一键挂机刷图
+let lastRoom = null;      // 上一个房间（撤退退回用）
+const CELL_W = 55, CELL_H = 45;
+const MAP_ORDER = ['qingfeng', 'heifeng', 'luoxia'];
+// 每图头目（击败=通关）
+const MAP_BOSS = { 'qingfeng': '被夺舍的掌门', 'heifeng': '黑风寨主', 'luoxia': '谷主·血手人屠' };
+// 解锁：黑风寨需 通关清风山 or 炼气五层；落霞谷需 通关黑风寨 or 筑基一层（二选一即可，不卡关）
+const MAP_UNLOCK = {
+  'heifeng': { lv: 5, prev: 'qingfeng', hint: '炼气五层 或 通关清风山' },
+  'luoxia':  { lv: 10, prev: 'heifeng', hint: '筑基一层 或 通关黑风寨' }
+};
+function mapCleared(mk){ return !!(state.mapCleared && state.mapCleared[mk]); }
+function mapUnlocked(mk){
+  if (mk === 'qingfeng') return true;
+  const u = MAP_UNLOCK[mk]; if (!u) return true;
+  return state.level >= u.lv || mapCleared(u.prev);
+}
+// 标记通关（击败头目时调用）
+function clearMap(mk){
+  if (!state.mapCleared) state.mapCleared = {};
+  if (!state.mapCleared[mk]) {
+    state.mapCleared[mk] = true;
+    saveState();
+    toast(`【${MAPS[mk].title}】已通关！可开启扫荡`);
+  }
+}
+
+// 怪物配置表：tier=normal/elite/boss；hp/exp/stone 为战斗与奖励；respawn 毫秒（野怪常驻重生）
+const MONS = {
+  '山魈':         { tier: 'normal', hp: 120,  exp: 70,   stone: 25,  drop: '',         respawn: 12000 },
+  '妖化狂狼':     { tier: 'elite',  hp: 260,  exp: 150,  stone: 50,  drop: '灵兽内丹', respawn: 15000 },
+  '被夺舍的掌门': { tier: 'boss',   hp: 700,  exp: 500,  stone: 300, drop: '密令',     respawn: 45000 },
+  '黑风喽啰':     { tier: 'normal', hp: 420,  exp: 220,  stone: 90,  drop: '',         respawn: 12000 },
+  '黑风悍匪':     { tier: 'elite',  hp: 700,  exp: 400,  stone: 200, drop: '',         respawn: 20000 },
+  '黑风寨主':     { tier: 'boss',   hp: 1600, exp: 1000, stone: 800, drop: '山寨宝物', respawn: 45000 },
+  '毒蜘蛛':       { tier: 'normal', hp: 1400, exp: 900,  stone: 400, drop: '毒囊',     respawn: 12000 },
+  '邪修喽啰':     { tier: 'elite',  hp: 2300, exp: 1600, stone: 800, drop: '',         respawn: 20000 },
+  '谷主·血手人屠': { tier: 'boss',  hp: 6000, exp: 6000, stone: 4000, drop: '落霞令',  respawn: 60000 }
+};
+const RESPAWN_MONSTERS = {};
+Object.keys(MONS).forEach(k => { RESPAWN_MONSTERS[k] = MONS[k].respawn; });
+
+$('btn-patrol').addEventListener('click', () => {
+  isPatrolling = !isPatrolling;
+  if (isPatrolling) {
+    $('btn-patrol').textContent = '巡逻中...';
+    $('btn-patrol').classList.add('active');
+    logMud("开启自动巡逻。");
+    patrolStep();
+  } else {
+    $('btn-patrol').textContent = '自动巡逻：关';
+    $('btn-patrol').classList.remove('active');
+    clearTimeout(patrolTimer);
+    logMud("停止自动巡逻。");
+  }
+});
+
+function patrolStep() {
+  if (!isPatrolling || inCombat || !mapScreen.classList.contains('active')) return;
+  
+  const mapData = MAPS[currentMap];
+  let neighbors = [];
+  mapData.edges.forEach(e => {
+    if (e[0] === playerPos) neighbors.push(e[1]);
+    if (e[1] === playerPos) neighbors.push(e[0]);
+  });
+
+  if (neighbors.length > 0) {
+    let target = neighbors[Math.floor(Math.random() * neighbors.length)];
+    moveToRoom(target, true);
+  }
+  
+  patrolTimer = setTimeout(patrolStep, 2500);
+}
+
+function updateQuestText() {
+  let txt = "";
+  if (currentMap === 'qingfeng') {
+    if (state.questStep === 0) txt = "当前目标：在山门调查线索。";
+    if (state.questStep === 1) txt = "当前目标：前往大殿寻找掌门。";
+    if (state.questStep === 2) txt = "当前目标：击败被夺舍的掌门，夺取密令。";
+    if (state.questStep === 3) txt = "当前目标：使用密令，前往黑风寨。";
+    if (state.questStep >= 4) txt = "清风山已平，大殿与黑风寨可自由往返。";
+  } else if (currentMap === 'heifeng') {
+    txt = "当前目标：剿灭黑风寨，为清风山复仇！";
+  } else if (currentMap === 'luoxia') {
+    txt = "当前目标：探索落霞谷，小心毒瘴！";
+  }
+  $('questText').textContent = txt;
+}
+
+function logMud(msg, skipIfPatrol = false) {
+  if (isPatrolling && skipIfPatrol) return;
+  const logEl = $('mudLog');
+  const div = document.createElement('div');
+  let htmlMsg = msg.replace(/【([^】]+)】/g, '<span class="clickable" data-txt="$1">【$1】</span>');
+  div.innerHTML = htmlMsg;
+  div.querySelectorAll('.clickable').forEach(span => { span.onclick = () => handleLogClick(span.dataset.txt); });
+  logEl.appendChild(div);
+  logEl.scrollTop = logEl.scrollHeight;
+  
+  while (logEl.childNodes.length > 30) {
+    logEl.removeChild(logEl.firstChild);
+  }
+}
+
+function handleLogClick(txt) {
+  if (txt === '老道') {
+    logMud("老道吐出一口黑血：“黑风寨...有内鬼...去大殿...”");
+    if(!state.skills.find(s => s.name === '御剑术')) {
+      state.skills.push({name: '御剑术', desc: '清风山基础剑法，攻击时附加额外伤害。'});
+      toast('领悟了功法：御剑术！');
+    }
+    state.questStep = 2; 
+    updateQuestText();
+  } else if (txt === '密令') {
+    logMud("你高举黑风寨密令，通往黑风寨的暗门开启了！");
+    state.hasToken = true;
+    state.questStep = 4;
+    updateQuestText();
+    updateItemsPanel();
+  } else {
+    toast(`你仔细查看了${txt}。`);
+  }
+}
+
+function renderMudMap() {
+  const mapData = MAPS[currentMap];
+  $('mapTitle').textContent = mapData.title;
+  updateQuestText();
+
+  const adjacentRooms = new Set();
+  mapData.edges.forEach(edge => {
+    if (edge[0] === playerPos) adjacentRooms.add(edge[1]);
+    if (edge[1] === playerPos) adjacentRooms.add(edge[0]);
+  });
+
+  $('mapInner').querySelectorAll('.mud-room').forEach(n => n.remove());
+  $('mudSvg').innerHTML = '';
+
+  for (const [id, room] of Object.entries(mapData.rooms)) {
+    const isAdj = adjacentRooms.has(id);
+    if (id !== playerPos && !room.explored && !isAdj) continue;
+
+    const div = document.createElement('div'); div.className = 'mud-room';
+    div.style.position = 'absolute'; div.style.transform = 'translate(-50%,-50%)';   // 供妖角标定位（原 .mud-room 已 absolute，这里显式确保）
+    const cx = (room.x + 0.5) * CELL_W, cy = (room.y + 0.5) * CELL_H;
+    div.style.left = cx + 'px'; div.style.top = cy + 'px';
+    const hasMon = !roomClearedOfMonsters(room);
+    
+    if (id === playerPos) { div.classList.add('current'); div.textContent = room.name; }
+    else if (room.explored) {
+      div.classList.add('explored'); if (isAdj) div.classList.add('adjacent');
+      div.textContent = room.name;
+    } else if (isAdj) {
+      div.classList.add('adjacent'); div.textContent = room.name;
+    }
+    // 有怪：右上角小红角标（不撑宽房间名）
+    if (hasMon && (id === playerPos || room.explored || isAdj)) {
+      const badge = document.createElement('span');
+      badge.textContent = '⚠';
+      badge.style.cssText = 'position:absolute;top:-7px;right:-4px;font-size:11px;line-height:1;color:#c0392b;text-shadow:0 0 2px #fff;';
+      div.appendChild(badge);
+    }
+    if (isAdj && id !== playerPos) div.addEventListener('click', () => {
+      if (isPatrolling) { $('btn-patrol').click(); }
+      moveToRoom(id);
+    });
+    $('mapInner').appendChild(div);
+  }
+
+  mapData.edges.forEach(edge => {
+    const r1 = mapData.rooms[edge[0]], r2 = mapData.rooms[edge[1]];
+    const show1 = r1.explored || adjacentRooms.has(edge[0]) || edge[0] === playerPos;
+    const show2 = r2.explored || adjacentRooms.has(edge[1]) || edge[1] === playerPos;
+    if (!show1 && !show2) return;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', (r1.x + 0.5) * CELL_W); line.setAttribute('y1', (r1.y + 0.5) * CELL_H);
+    line.setAttribute('x2', (r2.x + 0.5) * CELL_W); line.setAttribute('y2', (r2.y + 0.5) * CELL_H);
+    line.setAttribute('class', (r1.explored && r2.explored) ? 'mud-line unlocked' : 'mud-line locked');
+    $('mudSvg').appendChild(line);
+  });
+  updateItemsPanel();
+}
+
+function moveToRoom(targetId, isAuto = false) {
+  const mapData = MAPS[currentMap];
+  // 离开当前房间前：若当前房间还有活怪（没打完/重生出了），不许走，先打怪
+  if (targetId !== playerPos) {
+    const curRoom = mapData.rooms[playerPos];
+    if (curRoom && !roomClearedOfMonsters(curRoom)) {
+      const mon = curRoom.items.find(i => MONS[i]) || '妖物';
+      if (!isAuto) toast(`你被【${mon}】挡住了，先打败它才能离开`);
+      logMud(`你被【${mon}】挡住了去路，先打败它才能离开【${curRoom.name}】。`, isAuto);
+      return;
+    }
+    lastRoom = playerPos;   // 记录上一个房间，供撤退退回
+  }
+  playerPos = targetId; const room = mapData.rooms[targetId];
+  
+  if (currentMap === 'luoxia') {
+    let dmgPercent = 0.05; 
+    if (targetId === 'forest' || targetId === 'camp') dmgPercent = 0.10;
+    if (targetId === 'altar') dmgPercent = 0.15;
+    
+    let maxHp = getStats().hp;
+    let envDmg = Math.floor(maxHp * dmgPercent);
+    
+    if (!room.explored) {
+       logMud(`你踏入了【${room.name}】，周围弥漫的紫雾侵入你的经脉，你损失了 ${envDmg} 点气血。`, isAuto);
+    }
+    
+    if (!isAuto) toast(`毒瘴侵蚀，扣血 ${envDmg}`);
+  }
+
+  if (!room.explored) {
+    room.explored = true;
+    addQuest('explore');   // 每日悬赏·巡山探路：首次探索新房间计数
+    logMud(`你来到了【${room.name}】。`, isAuto);
+    
+    if (currentMap === 'qingfeng') {
+      if (targetId === 'square' && state.questStep === 0) {
+        logMud("广场上满地落叶，到处都是激烈打斗的痕迹。一位浑身是血的【老道】倒在血泊中。", isAuto);
+      } else if (targetId === 'book') {
+        logMud("一推开门，就看到师兄的尸体。你从他怀里摸出了一卷【功法残页】。", isAuto);
+        state.backpack.push({name: '烈火咒残页', type: 'recipe'}); 
+        if(!isAuto) $('btn-ui-bag').click(); 
+      } else if (targetId === 'hall' && state.questStep !== 2) {
+        logMud("大殿内阴风阵阵，掌门端坐在正前方，但他眼神空洞，周围环绕着黑气...", isAuto);
+      }
+    }
+  } else if (!isAuto) {
+    logMud(`你回到了【${room.name}】。`);
+  }
+  
+  renderMudMap();
+  
+  // 进房若有怪物则自动开战（按 MONS 表判定，含所有新怪）
+  const monInRoom = room.items && room.items.find(i => MONS[i]);
+  if (monInRoom) {
+     handleInteract(monInRoom);
+  } 
+  else if (!roomClearedOfMonsters(room) && !isAuto) {
+     // 房间仍有没打完的怪：挡路，打不过/没打之前不能继续往后走
+     const mon = room.items.find(i => MONS[i]) || '妖物';
+     logMud(`【${room.name}】被【${mon}】挡住了去路，必须先打败它才能继续前进。`, false);
+     toast(`被【${mon}】挡住，先打败它才能继续`);
+  }
+  else if (room.type === 'herb') {
+     if (herbCooldown <= 0) {
+       handleInteract('采集灵草');
+     }
+  }
+}
+
+// 房间是否已无怪（首次进入若带怪，打之前视为“有怪挡路”）
+function roomClearedOfMonsters(room){
+  if (!room || !room.items) return true;
+  return !room.items.some(i => MONS[i]);
+}
+
+function updateItemsPanel() {
+  const room = MAPS[currentMap].rooms[playerPos];
+  const panel = $('mudItems'), list = $('mudItemsList');
+  let actions = room.items ? [...room.items] : [];
+  
+  if (room.type === 'herb') {
+    let btnText = herbCooldown > 0 ? `采集灵草 (${Math.ceil(herbCooldown)}s)` : '采集灵草';
+    actions.push(btnText);
+  }
+
+  // 地图间跳转统一走底部「切换地图」按钮，不再在"这里有"里重复列跳转/条件提示
+
+  if (actions.length > 0) {
+    panel.style.display = 'flex'; list.innerHTML = '';
+    actions.forEach(item => {
+      const btn = document.createElement('button'); btn.className = 'mud-item-btn'; btn.textContent = item;
+      if (item.includes('采集灵草') && herbCooldown > 0) {
+        btn.disabled = true;
+      } else {
+        btn.onclick = () => handleInteract(item); 
+      }
+      list.appendChild(btn);
+    });
+  } else { panel.style.display = 'none'; }
+}
+
+function handleInteract(item) {
+  if (item === '采集灵草' || item.includes('采集灵草')) {
+    if (herbCooldown > 0) return; 
+    state.herbs += 1;
+    herbCooldown = 10; 
+    logMud("你从药园里采集到了一株灵草。");
+    toast('灵草 +1');
+    render();
+    updateItemsPanel();
+    
+    let cdTimer = setInterval(() => {
+      herbCooldown--;
+      if (herbCooldown <= 0) { clearInterval(cdTimer); }
+      if (playerPos === 'back' && currentMap === 'qingfeng') {
+        updateItemsPanel();
+      }
+    }, 1000);
+  } 
+  else if (item === '前往黑风寨') {
+    currentMap = 'heifeng'; playerPos = 'entrance'; 
+    logMud("你进入【黑风寨】。"); 
+    renderMudMap();
+  } 
+  else if (item === '返回清风山') {
+    currentMap = 'qingfeng'; playerPos = 'gate'; 
+    logMud("你返回【清风山】。"); 
+    renderMudMap();
+  }
+  else if (item === '前往落霞谷') {
+    currentMap = 'luoxia'; playerPos = 'entrance'; 
+    logMud("你穿过密道，来到了充满毒瘴的【落霞谷】。"); 
+    renderMudMap();
+  }
+  else if (item === '返回黑风寨') {
+    currentMap = 'heifeng'; playerPos = 'hall'; 
+    logMud("你退回了【黑风寨】。"); 
+    renderMudMap();
+  }
+  else if (['师兄的尸体'].includes(item)) {
+    state.skills.push({name: '烈火咒', desc: '主动：战斗中概率触发，造成50%额外伤害。'});
+    logMud("你参悟了【功法残页】，领悟了【烈火咒】！"); 
+    toast('领悟功法：烈火咒');
+    removeItem('师兄的尸体');
+  }
+  else if (MONS[item]) {
+    const m = MONS[item];
+    currentCombatEvent = { name: item, drop: m.drop, tier: m.tier };
+    if (item === '被夺舍的掌门' && state.questStep === 2) state.questStep = 3;
+    startCombat({ enemyName: item, enemyHp: m.hp, rewardExp: m.exp, rewardStone: m.stone });
+  } 
+  else if (item === '离开清风山（未解锁）') { toast('你需要找到掌门，查明真相。'); }
+}
+
+// 一键挂机刷图：开巡逻 + 标记录
+window.toggleSweep = function(){
+  // 未通关的图不能扫荡：需先手动击败头目通关
+  if (!isSweeping && !mapCleared(currentMap)) {
+    toast('本图尚未通关，无法扫荡——先手动击败本图头目');
+    return;
+  }
+  isSweeping = !isSweeping;
+  const btn = $('btn-map-sweep');
+  if (isSweeping) {
+    btn.textContent = '挂机中…（点此停）'; btn.classList.add('active');
+    if (!isPatrolling) $('btn-patrol').click();
+    toast('开始一键挂机刷图（遇怪自动打，打完自动续）');
+  } else {
+    btn.textContent = '一键挂机刷图：关'; btn.classList.remove('active');
+    if (isPatrolling) $('btn-patrol').click();
+    toast('停止挂机');
+  }
+};
+
+// 切换地图
+window.switchMap = function(){
+  let html = '<p style="font-size:12px;color:#888;margin-bottom:8px;">切换历练地图（头目击败=通关；通关后该图可扫荡）</p>';
+  MAP_ORDER.forEach(mk => {
+    const q = MAPS[mk]; const unlocked = mapUnlocked(mk); const cur = (mk === currentMap);
+    const rec = mk === 'qingfeng' ? '炼气1-5层' : mk === 'heifeng' ? '炼气5-9层' : '炼气9层~筑基';
+    const u = MAP_UNLOCK[mk];
+    const cleared = mapCleared(mk);
+    const bossName = MAP_BOSS[mk];
+    html += `<div class="skill-item" style="margin-bottom:8px;">
+      <div class="skill-name">${q.title}${cur?'（当前）':''} ${cleared?'<span style="color:#b8860b;font-size:11px;">✔已通关</span>':''}</div>
+      <div class="skill-desc">推荐境界：${rec}　·　头目：${bossName}</div>
+      <div class="skill-desc">${cleared?'可扫荡':(unlocked?'通关后可扫荡':'未解锁（'+(u?u.hint:'')+'）')}</div>
+      ${unlocked && !cur ? `<button class="action-btn" style="width:100%;margin-top:6px;" onclick="gotoMap('${mk}')">前往</button>` : ''}
+    </div>`;
+  });
+  showModal('切换地图', html, '关闭');
+};
+window.gotoMap = function(mk){
+  if (!mapUnlocked(mk)) { toast('该地图尚未解锁'); return; }
+  currentMap = mk; playerPos = MAPS[mk].startNode;
+  MAPS[mk].rooms[playerPos].explored = true;
+  if (isSweeping) { isSweeping = false; if (isPatrolling) $('btn-patrol').click(); $('btn-map-sweep').textContent='一键挂机刷图：关'; $('btn-map-sweep').classList.remove('active'); }
+  $('globalModal').classList.remove('active');
+  logMud(`你来到了【${MAPS[mk].title}】。`);
+  renderMudMap();
+};
+
+// 打怪掉材料：按地图出不同料（三线经营）+ 按档位必掉
+const MAP_MAT = {
+  'qingfeng': { normal: 'shougu', elite: ['yaodan','shougu','lingzhi'] },
+  'heifeng':  { normal: 'zhusha', elite: ['yaodan','xuantie','shougu'] },
+  'luoxia':   { normal: 'dunang', elite: ['yaodan','dujiehua','qiannian'] }
+};
+function dropMaterials(name){
+  const m = MONS[name]; if (!m) return;
+  state.mats = state.mats || {};
+  const cfg = MAP_MAT[currentMap] || MAP_MAT.qingfeng;
+  if (m.tier === 'normal') {
+    if (Math.random() < 0.8) matAdd(cfg.normal, 1);         // 普通怪：本图基础料
+  } else {
+    // 精英/头目：本图高级料中随机 1~2 种
+    const pool = cfg.elite.slice();
+    const k = (m.tier === 'boss') ? 2 : 1;
+    for (let i = 0; i < k && pool.length; i++) {
+      const idx = Math.floor(Math.random() * pool.length);
+      matAdd(pool.splice(idx, 1)[0], 1);
+    }
+    matAdd('yaodan', 1); // 精英/头目固定给妖丹
+  }
+}
+
+function removeItem(itemName, isTemporary = false) {
+  const room = MAPS[currentMap].rooms[playerPos];
+  if (room.items) { 
+    room.items = room.items.filter(i => i !== itemName); 
+    updateItemsPanel(); 
+    
+    if (!isTemporary && RESPAWN_MONSTERS[itemName]) {
+      setTimeout(() => {
+        if (MAPS[currentMap].rooms[playerPos]) {
+          if (!MAPS[currentMap].rooms[playerPos].items.includes(itemName)) {
+            MAPS[currentMap].rooms[playerPos].items.push(itemName);
+            if (currentMap === MAPS[currentMap].title && playerPos === playerPos) {
+               updateItemsPanel();
+            }
+          }
+        }
+      }, RESPAWN_MONSTERS[itemName]);
+    }
+  }
+}
+
+$('btn-open-map').addEventListener('click', () => { mapScreen.classList.add('active'); renderMudMap(); });
+$('btn-map-back').addEventListener('click', () => { 
+  mapScreen.classList.remove('active'); 
+  if (isPatrolling) $('btn-patrol').click(); 
+});
+
+/* ================= 战斗系统 & Boss 智能 ================= */
+let combatTimer = null, inCombat = false;
+let combatSpeed = 1; 
+let enemyState = { hp: 0, maxHp: 0, atk: 10, isCharging: false, chargeTurn: 0 };
+let playerState = { hp: 0, maxHp: 0 };
+
+$('btn-speed').addEventListener('click', () => {
+  if (combatSpeed === 1) {
+    combatSpeed = 2;
+    $('btn-speed').textContent = '速度: 2x';
+    $('btn-speed').classList.add('active');
+  } else {
+    combatSpeed = 1;
+    $('btn-speed').textContent = '速度: 1x';
+    $('btn-speed').classList.remove('active');
+  }
+});
+
+function updatePlayerHpBar() {
+  $('playerHp').style.width = Math.max(0, playerState.hp / playerState.maxHp * 100) + '%';
+}
+function updateEnemyHpBar() {
+  $('enemyHp').style.width = Math.max(0, enemyState.hp / enemyState.maxHp * 100) + '%';
+}
+
+function startCombat(node) {
+  combatScreen.classList.add('active');
+  $('combatTitle').textContent = `迎战：${node.enemyName}`;
+  $('playerRealm').textContent = realmName();
+  $('enemyName').textContent = node.enemyName;
+  $('combatLog').innerHTML = `<div>遭遇了 ${node.enemyName}！</div>`;
+  
+  if (currentMap === 'luoxia') {
+    $('poisonOverlay').style.display = 'block';
+  } else {
+    $('poisonOverlay').style.display = 'none';
+  }
+  
+  enemyState.maxHp = node.enemyHp; 
+  enemyState.hp = node.enemyHp; 
+  enemyState.atk = Math.floor(node.enemyHp * 0.08) + 5; 
+  enemyState.isCharging = false;
+  enemyState.chargeTurn = 0;
+  enemyState.nodeData = node;
+  updateEnemyHpBar();
+
+  const stats = getStats();
+  playerState.maxHp = stats.hp;
+  playerState.hp = stats.hp;
+  updatePlayerHpBar();
+
+  $('playerBox').classList.remove('hurt');
+  $('enemyBox').classList.remove('hurt');
+  $('globalModal').classList.remove('active');
+  
+  inCombat = true; 
+  combatTimer = setTimeout(combatTick, 1000 / combatSpeed);
+}
+
+function exitCombat() { combatScreen.classList.remove('active'); inCombat = false; clearTimeout(combatTimer); }
+$('btn-combat-back').addEventListener('click', () => { 
+  exitCombat(); 
+  logMud("你撤退了。"); 
+  if (isPatrolling) $('btn-patrol').click();
+  // 撤退时若当前房间仍有怪（没打赢），退回上一个房间，不能停在有怪房再往后走
+  const cur = MAPS[currentMap] && MAPS[currentMap].rooms[playerPos];
+  if (cur && !roomClearedOfMonsters(cur) && lastRoom && MAPS[currentMap].rooms[lastRoom]) {
+    playerPos = lastRoom;
+    logMud(`你退回了【${MAPS[currentMap].rooms[lastRoom].name}】。`);
+    renderMudMap();
+  }
+});
+
+function logCombat(msg) { $('combatLog').innerHTML += `<div>${msg}</div>`; $('combatLog').scrollTop = $('combatLog').scrollHeight; }
+
+function combatTick() {
+  if (!inCombat || enemyState.hp <= 0 || playerState.hp <= 0) return;
+  const r = combatScreen.getBoundingClientRect(), node = enemyState.nodeData;
+  const stats = getStats();
+
+  $('playerFighter').classList.add('attacking'); 
+  setTimeout(() => $('playerFighter').classList.remove('attacking'), 250 / combatSpeed);
+  
+  const _isCrit = Math.random() < (stats.crit || 0.15);
+  const damage = Math.round(stats.atk * (_isCrit ? 2 : 1));
+  enemyState.hp -= damage;
+  
+  setTimeout(() => {
+    if (!inCombat) return;
+    combatFloat(_isCrit ? `暴击 -${damage}` : `-${damage}`, 'enemy', _isCrit ? '#e8411a' : '#c0392b', _isCrit);
+    logCombat(_isCrit ? `你发动暴击，造成了 ${damage} 点伤害！` : `你发动攻击，造成了 ${damage} 点伤害。`); 
+    updateEnemyHpBar();
+    
+    $('enemyBox').classList.add('hurt');
+    setTimeout(() => $('enemyBox').classList.remove('hurt'), 300 / combatSpeed);
+
+    // 技能触发：遍历已学主动功法（品阶越高伤害越高）
+    const actives = learnedActiveSkills();
+    for (const sk of actives) {
+      if (Math.random() < (sk.rate || 0.5)) {
+        const skillDmg = Math.floor(damage * (sk.dmg || 0.8));
+        enemyState.hp -= skillDmg;
+        const icon = sk.name === '五雷正法' ? '⚡' : (sk.name === '烈火咒' ? '🔥' : '✦');
+        combatFloat(`${icon}-${skillDmg}`, 'enemy', sk.name === '五雷正法' ? '#9370db' : '#c0631a');
+        logCombat(`【${sk.name}】触发，造成 ${skillDmg} 点额外伤害！`); updateEnemyHpBar();
+        break;   // 每回合最多触发一个主动技
+      }
+    }
+
+    if (enemyState.hp <= 0) {
+      enemyState.hp = 0; updateEnemyHpBar(); logCombat(`击败了 ${node.enemyName}！`);
+      state.exp += node.rewardExp; state.stone += node.rewardStone; render();
+      inCombat = false;
+      // 每日悬赏：击杀计数；击败精英/妖王额外计数
+      addQuest('kill');
+      if (['被夺舍的掌门', '黑风寨主', '黑风寨悍匪', '妖化狂狼', '毒蜘蛛', '邪修喽啰', '谷主·血手人屠'].includes(node.enemyName) || (MONS[node.enemyName] && MONS[node.enemyName].tier === 'boss')) addQuest('boss');
+      // 掉落炼丹材料
+      dropMaterials(node.enemyName);
+
+      let dropText = "";
+      if (currentCombatEvent && currentCombatEvent.drop) {
+        if (currentCombatEvent.drop === '密令') { 
+          if (!state.hasToken) {
+            state.hasToken = true;
+            dropText = "<br>【剧情】你在掌门怀中摸索出了一枚漆黑的【密令】，上面刻着“黑风”二字。";
+          } else {
+            dropText = "<br>你再次击败了掌门，获得了一些额外灵石。";
+            state.stone += 100;
+          }
+        } else {
+          dropText = `<br>你获得了【${currentCombatEvent.drop}】。`;
+        }
+      }
+      
+      // 掉落装备：按档位（普通怪不爆装；精英爆 1 件；头目爆 2 件 + 破境丹）
+      const _m = MONS[node.enemyName];
+      if (_m && _m.tier !== 'normal') {
+         const bases = (currentMap === 'luoxia') ? [
+            { name: '紫金剑', type:'weapon', atk:35 }, { name: '嗜血冠', type:'head', def:15 },
+            { name: '百毒袍', type:'armor', def:25 }, { name: '踏风靴', type:'shoes', hp:150 },
+            { name: '毒龙坠', type:'necklace', atk:15 }, { name: '血玉戒', type:'ring', atk:10 }
+         ] : (currentMap === 'heifeng') ? [
+            { name: '黑铁刀', type:'weapon', atk:24 }, { name: '悍匪巾', type:'head', def:9 },
+            { name: '皮甲', type:'armor', def:16 }, { name: '寨靴', type:'shoes', hp:90 },
+            { name: '狼牙坠', type:'necklace', atk:9 }, { name: '铜环戒', type:'ring', atk:6 }
+         ] : [
+            { name: '精钢剑', type:'weapon', atk:15 }, { name: '青云冠', type:'head', def:5 },
+            { name: '玄铁甲', type:'armor', def:10 }, { name: '踏云靴', type:'shoes', hp:50 },
+            { name: '灵玉坠', type:'necklace', atk:5 }, { name: '青铜戒', type:'ring', atk:2 }
+         ];
+         const qBonus = (_m.tier === 'boss') ? 2 : 0;   // 头目品质更好
+         const nDrop = (_m.tier === 'boss') ? 2 : 1;
+         let names = [];
+         for (let di = 0; di < nDrop; di++) {
+           const base = bases[Math.floor(Math.random() * bases.length)];
+           const d = makeEquip(base, currentMap, qBonus);
+           state.backpack.push(d);
+           names.push(`${d.name}(${EQ_Q[d.q].cn})`);
+         }
+         dropText += `<br>战利品爆出：【${names.join('】【')}】。`;
+         if (_m.tier === 'boss') {
+            state.pills += 1;
+            dropText += `<br>额外掉落：破境丹 x1。`;
+         }
+      }
+      // 击败本图头目 = 通关该图（解锁下一图 + 开启扫荡）
+      if (_m && _m.tier === 'boss' && MAP_BOSS[currentMap] === node.enemyName && !mapCleared(currentMap)) {
+         clearMap(currentMap);
+         dropText += `<br><b style="color:#b8860b;">【${MAPS[currentMap].title}】通关！可开启扫荡。</b>`;
+      }
+
+      // 野怪常驻：击杀后先移出房间，按 respawn 时间重新出现
+      if (currentCombatEvent && currentCombatEvent.name) {
+        const mon = currentCombatEvent.name;
+        const roomId = playerPos, mapId = currentMap;
+        const rmNow = MAPS[mapId] && MAPS[mapId].rooms[roomId];
+        if (rmNow && rmNow.items) rmNow.items = rmNow.items.filter(i => i !== mon);   // 立即移出
+        const delay = (MONS[mon] && MONS[mon].respawn) || 15000;
+        setTimeout(() => {
+          const room = MAPS[mapId] && MAPS[mapId].rooms[roomId];
+          if (room && !room.items.includes(mon)) room.items.push(mon);
+          if (mapId === currentMap && roomId === playerPos) { renderMudMap(); }
+        }, delay);
+      }
+
+      setTimeout(() => {
+        if (isPatrolling) {
+          // 自动巡逻：不弹窗，日志记录后自动继续刷图
+          exitCombat();
+          if (node.enemyName === '被夺舍的掌门' && state.questStep === 3) logMud("掌门身上的黑气散尽，一枚漆黑的【密令】掉落在地上。");
+          if (node.enemyName === '黑风寨主') logMud("黑风寨主轰然倒下，但他临死前指向了落霞谷的方向。");
+          if (node.enemyName === '谷主·血手人屠') logMud("血手人屠倒下，落霞谷的毒瘴渐渐散去……");
+          logMud(`击败 ${node.enemyName}（修为+${node.rewardExp} 灵石+${node.rewardStone}），继续巡逻。`, false);
+          renderMudMap();
+          clearTimeout(patrolTimer); patrolTimer = setTimeout(patrolStep, 1600);
+        } else {
+          showModal('战斗胜利', `击败了${node.enemyName}。<br>修为+${node.rewardExp}，灵石+${node.rewardStone}${dropText}`, '确认', () => {
+            exitCombat(); 
+            if (node.enemyName === '被夺舍的掌门' && state.questStep === 3) {
+              logMud("掌门身上的黑气散尽，一枚漆黑的【密令】掉落在地上。");
+            }
+            if (node.enemyName === '黑风寨主') {
+               logMud("黑风寨主轰然倒下，但他临死前指向了落霞谷的方向。");
+            }
+            if (node.enemyName === '谷主·血手人屠') {
+               logMud("血手人屠倒下，落霞谷的毒瘴渐渐散去。你感觉远处的万妖山脉在呼唤你...");
+            }
+            renderMudMap();
+            if (isPatrolling) {
+              patrolStep();
+            }
+          });
+        }
+      }, 500 / combatSpeed);
+    } else {
+      setTimeout(() => {
+        if (!inCombat) return;
+        
+        $('enemyFighter').classList.add('attacking'); 
+        setTimeout(() => $('enemyFighter').classList.remove('attacking'), 250 / combatSpeed);
+
+        setTimeout(() => {
+          if (!inCombat) return;
+          
+          if (node.enemyName === '谷主·血手人屠') {
+             if (enemyState.isCharging) {
+               let bossDmg = enemyState.atk * 3;
+               let finalDmg = Math.max(1, bossDmg - stats.def);
+               playerState.hp -= finalDmg;
+               logCombat(`【血手人屠】释放血海大法！对你造成了 ${finalDmg} 点暴击伤害！`);
+               combatFloat(`💥-${finalDmg}`, 'player', '#c0392b');
+               enemyState.isCharging = false;
+             } else {
+               if (enemyState.chargeTurn >= 2) {
+                 enemyState.isCharging = true;
+                 enemyState.chargeTurn = 0;
+                 logCombat(`【血手人屠】正在凝聚血煞之气，下一击将造成致命伤害！`);
+                 combatFloat(`⚠️蓄力`, 'enemy', '#9c27b0');
+               } else {
+                 let rawDmg = enemyState.atk;
+                 let finalDmg = Math.max(1, rawDmg - stats.def); 
+                 playerState.hp -= finalDmg;
+                 logCombat(`${node.enemyName} 反击，对你造成了 ${finalDmg} 点伤害。`);
+                 combatFloat(`-${finalDmg}`, 'player', '#c66');
+                 enemyState.chargeTurn++;
+               }
+             }
+          } else {
+             let rawDmg = enemyState.atk;
+             let finalDmg = Math.max(1, rawDmg - stats.def); 
+             playerState.hp -= finalDmg;
+             logCombat(`${node.enemyName} 反击，对你造成了 ${finalDmg} 点伤害。`);
+             combatFloat(`-${finalDmg}`, 'player', '#c66');
+          }
+
+          if (playerState.hp < 0) playerState.hp = 0;
+          updatePlayerHpBar();
+          
+          $('playerBox').classList.add('hurt');
+          setTimeout(() => $('playerBox').classList.remove('hurt'), 300 / combatSpeed);
+
+          if (playerState.hp > 0 && playerState.hp < playerState.maxHp * 0.3 && $('chk-auto-heal').checked) {
+            if (pillQty('heal') > 0) {
+              pillUse1('heal');
+              playerState.hp = playerState.maxHp;
+              updatePlayerHpBar();
+              logCombat(`【系统】血量过低，自动服下【疗伤丹】，气血回满！`);
+              combatFloat(`💚满血`, 'player', '#2e8b57');
+            } else {
+              logCombat(`【警告】血量过低，但背包中没有疗伤丹了！`);
+            }
+          }
+
+          if (playerState.hp <= 0) {
+            inCombat = false;
+            logCombat(`你被 ${node.enemyName} 击败了！`);
+            setTimeout(() => {
+              showModal('战斗失败', `你被${node.enemyName}击败，损失了部分修为。`, '确认', () => {
+                exitCombat(); 
+                state.exp = Math.floor(state.exp * 0.8); 
+                render();
+                renderMudMap();
+                if (isPatrolling) $('btn-patrol').click();
+              });
+            }, 500 / combatSpeed);
+          } else {
+            combatTimer = setTimeout(combatTick, 1000 / combatSpeed);
+          }
+        }, 300 / combatSpeed);
+      }, 400 / combatSpeed); 
+    }
+  }, 250 / combatSpeed);
+}
+
+render();
+</script>
+</body>
+</html>
