@@ -150,6 +150,7 @@
 
   /* ================= 宗门界面 ================= */
   .sect-scene { flex: 1; position: relative; background: #f9f6f0; background-image: radial-gradient(circle at 50% 0%, #fff 0%, #e8e0d5 100%); overflow: hidden; }
+  .build-up-btn { position: absolute; right: 8px; top: 8px; z-index: 6; font-size: 11px; color: #8a6a2b; background: rgba(255,255,255,0.86); border: 1px solid #cbb27a; border-radius: 10px; padding: 2px 8px; cursor: pointer; white-space: nowrap; }
   .sect-object { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.2s; }
   .sect-object:active { transform: translateX(-50%) scale(0.95); }   /* 保留内联居中位移，点击时不偏移 */
   .sect-label { margin-top: 10px; font-size: 13px; font-weight: bold; color: #5c432d; background: rgba(255,255,255,0.9); padding: 2px 8px; border-radius: 4px; border: 1px solid #d4c4b0; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
@@ -294,6 +295,7 @@
       <button id="btn-ui-char">人物</button>
       <button id="btn-ui-skill">功法</button>
       <button id="btn-ui-bag">背包</button>
+      <button id="btn-ui-path" onclick="openPathPanel()" style="color:#8b5a2b;">道途</button>
     </div>
 
 
@@ -305,6 +307,7 @@
     <div class="rate-display" id="rate-display">修为速度: 2.0 /秒</div>
     <div id="stat-strip" style="position:absolute; left:50%; transform:translateX(-50%); top:56%; font-size:11px; color:#8a8a8a; text-align:center; line-height:1.5; white-space:nowrap;"></div>
 
+    <div id="break-rate" style="position:absolute; left:50%; transform:translateX(-50%); bottom:190px; font-size:12px; color:#8a5a2b; letter-spacing:1px; white-space:nowrap; display:none; z-index:6;"></div>
     <button class="center-break-btn" id="btn-break" disabled>突 破</button>
 
     <div class="panel-bottom">
@@ -329,6 +332,8 @@
     </div>
     
     <div class="sect-scene">
+      <!-- 建筑升级入口（小标记，不占主视觉；点开总览面板） -->
+      <span class="build-up-btn" title="宗门建筑升级" onclick="event.stopPropagation();openSectBuildMenu()">✦ 建筑升级</span>
       <!-- 宗门大殿：居顶正中（主殿） -->
       <div class="sect-object" style="left:50%; top:7%; transform:translateX(-50%);" onclick="openSectHall()">
         <div class="sect-hall" style="width:96px;height:66px;background:#9b6b3a;border-color:#6b4423;"></div>
@@ -506,21 +511,37 @@ const state = {
   lifespan: 80,     // 寿元上限（岁）
   age: 16,          // 当前年龄（岁）
   rebirth: 0,       // 转世次数（轮回），每世永久修炼速度 +10%
+  revivalPts: 0,    // 轮回点（转世获得，可花在转世天赋树上）
+  talent: { cult:0, atk:0, hp:0, luck:0, brk:0 },   // 转世天赋等级（永久，不随转世重置）
   ageAcc: 0,        // 年龄累计进度（秒，满 900 秒 = 1 岁）
   calYear: 1,       // 历法：第几年
   calMonth: 1,      // 历法：第几月（1~12）
-  calAcc: 0         // 历法：本月累计秒（满 75 秒 = 1 月）
-};
-// 大境界 × 小境界（已实装：炼气→筑基→金丹→元婴→出窍，各 9 层）
+  calAcc: 0,        // 历法：本月累计秒（满 75 秒 = 1 月）
+  builds: {},       // 宗门建筑等级：{ hall,quest,skill,beast,servant } 各 1 起
+  beasts: [],       // 灵兽：[{ id, name, lv, exp, 亲密度 }]
+  beastSeq: 1,      // 灵兽自增 id
+  activeBeast: 0,   // 出战的灵兽 id（0 = 未出战）
+  path: null,       // 道途：null 未择 / 'zheng' 正修 / 'xie' 邪修
+  demerit: 0,       // 邪修·业障（心魔劫强度，飞升前需渡劫清零）
+  merit: 0,         // 正修·功德（降妖积累，换仙缘宝箱）
+  mogong: 0,        // 邪修·血煞魔功等级（0~10）
+  demonAcc: 0,      // 邪修·业障累积计时（秒，满则强制引心魔劫）
+  zhengRep: 0,      // 正道声望（正修打正魔战场累积）
+  moRep: 0,         // 魔道声望（邪修打正魔战场累积）
+  hostileAcc: 0     // 闯敌境追杀计时（秒）
+};// 大境界 × 小境界（已实装：炼气→筑基→金丹→元婴→出窍，各 9 层）
 const BIG_REALMS = [
   { name: '炼气', units: ['一','二','三','四','五','六','七','八','九'], need: [100,180,320,560,950,1500,2500,3800,5000], life: [3,6,10,15,21,28,36,45,80] },
   { name: '筑基', units: ['一','二','三','四','五','六','七','八','九'], need: [15000,22000,32000,45000,60000,75000,90000,105000,120000], life: [30,40,50,60,70,85,100,120,300] },
   { name: '金丹', units: ['一','二','三','四','五','六','七','八','九'], need: [300000,420000,560000,720000,900000,1100000,1400000,1800000,3000000], life: [100,130,170,220,280,350,430,520,1000] },
-  { name: '元婴', units: ['一','二','三','四','五','六','七','八','九'], need: [10000000,14000000,19000000,25000000,32000000,40000000,50000000,62000000,100000000], life: [300,400,520,660,820,1000,1200,1450,3000] },
-  { name: '出窍', units: ['一','二','三','四','五','六','七','八','九'], need: [300000000,420000000,560000000,720000000,900000000,1100000000,1400000000,1800000000,2000000000], life: [800,1000,1300,1600,2000,2500,3100,3800,8000] }
+  { name: '元婴', units: ['一','二','三','四','五','六','七','八','九'], need: [5000000,5400000,5800000,6300000,6800000,7400000,8000000,8700000,9400000], life: [300,400,520,660,820,1000,1200,1450,3000] },
+  { name: '出窍', units: ['一','二','三','四','五','六','七','八','九'], need: [10200000,11000000,11900000,12800000,13900000,15000000,16200000,17500000,18900000], life: [800,1000,1300,1600,2000,2500,3100,3800,8000] },
+  { name: '分神', units: ['一','二','三','四','五','六','七','八','九'], need: [22000000,23800000,25700000,27800000,30000000,32400000,35000000,37800000,40800000], life: [10000,12000,15000,18000,22000,26000,30000,34000,40000] },
+  { name: '合体', units: ['一','二','三','四','五','六','七','八','九'], need: [45000000,48600000,52500000,56700000,61200000,66100000,71400000,77100000,83300000], life: [45000,52000,60000,68000,78000,90000,105000,120000,150000] },
+  { name: '洞虚', units: ['一','二','三','四','五','六','七','八','九'], need: [90000000,97200000,105000000,113400000,122500000,132300000,142900000,154300000,166700000], life: [160000,180000,200000,230000,260000,300000,340000,380000,450000] }
 ];
-// 进入各大境界所需的突破丹（索引=大境界序号；炼气0无，筑基需筑基丹，金丹需结金丹，元婴需凝婴丹，出窍需养魂丹）
-const BIG_REALM_PILL = [null, 'zhuji', 'jiedan', 'ningying', 'yanghun'];
+// 进入各大境界所需的突破丹（索引=大境界序号；炼气0无，筑基需筑基丹，金丹需结金丹，元婴需凝婴丹，出窍需养魂丹，分神需分神丹，合体需合体丹，洞虚需洞虚丹）
+const BIG_REALM_PILL = [null, 'zhuji', 'jiedan', 'ningying', 'yanghun', 'shenfen', 'heti', 'dongxu'];
 const MAX_LEVEL = BIG_REALMS.reduce((s,b)=>s+b.need.length, 0);
 const _LEVEL_NEED = [], _LEVEL_NAME = [], _LEVEL_LIFE = [], _LEVEL_BIG = [];
 let _cum = 0;
@@ -540,7 +561,169 @@ function isBigBreak(level){ return level < MAX_LEVEL && _LEVEL_BIG[level - 1] !=
 // 该层大境界突破所需的丹药 id（无则 null）
 function bigBreakPill(level){ return isBigBreak(level) ? BIG_REALM_PILL[_LEVEL_BIG[level]] : null; }
 // 该层的突破成功率（金丹起有失败率）
-function breakSuccessRate(level){ return (_LEVEL_BIG[Math.min(level, MAX_LEVEL) - 1] >= 2) ? 0.7 : 0.85; }
+function breakSuccessRate(level){ const base = (_LEVEL_BIG[Math.min(level, MAX_LEVEL) - 1] >= 2) ? 0.7 : 0.85; const _p = pathObj(); const _dm = (_p && _p.name==='邪修') ? Math.min(0.20, (state.demerit||0) * 0.02) : 0; const _tb = (typeof talentBreakAdd==='function') ? talentBreakAdd() : 0; return Math.max(0.05, Math.min(0.99, base + (_p ? _p.breakAdd : 0) + _tb - _dm)); }
+
+/* ================= 道途：正修 / 邪修（A 档·数值型加成与代价） ================= */
+// null=未择道途；'zheng'正修；'xie'邪修。所有加成均为计算型，切换不污染基础数值。
+const PATHS = {
+  zheng: { name:'正修', color:'#2e7d5b', icon:'☯',
+    breakAdd: 0.10, cultMul: 0, atkMul: 0, critAdd: 0, dropMul: 0,
+    contribMul: 0.20, lifeMul: 0, lifeCostMul: 1.0, qiMul: 1.0,
+    perks: ['突破成功率 +10%', '宗门贡献产出 +20%', '寿元上限 +10%'],
+    cost:  '修炼速度无额外加成' },
+  xie:  { name:'邪修', color:'#8e2b2b', icon:'☠',
+    breakAdd: -0.10, cultMul: 0.50, atkMul: 0.15, critAdd: 0.10, dropMul: 0.25,
+    contribMul: -0.50, lifeMul: -0.10, lifeCostMul: 1.5, qiMul: 0.80,
+    perks: ['修炼速度 +50%', '攻击 +15%、暴击 +10%', '击杀掉落 +25%'],
+    cost:  '突破成功率 -10%（心魔）、寿元消耗 ×1.5、宗门贡献 -50%、修为丹效果 -20%' }
+};
+function pathObj(){ return state.path ? PATHS[state.path] : null; }
+function pathSet(p){ state.path = p; }
+function pathLabel(){ const p = pathObj(); return p ? `${p.icon} ${p.name}` : '未择'; }
+window.openPathPanel = function(){
+  const p = pathObj();
+  let html = `<p style="font-size:12px;color:#888;margin-bottom:8px;">道途决定修行风格，各有取舍。选定后可改道（付出代价）。</p>`;
+  ['zheng','xie'].forEach(k => {
+    const d = PATHS[k]; const cur = (state.path === k);
+    html += `<div class="skill-item" style="margin-bottom:10px;${cur?`border:2px solid ${d.color};`:''}">
+      <div class="skill-name" style="color:${d.color};font-size:14px;">${d.icon} ${d.name}${cur?' · 当前道途':''}</div>
+      <div class="skill-desc" style="color:#2e7d5b;">【加成】${d.perks.join('；')}</div>
+      <div class="skill-desc" style="color:#a94442;">【代价】${d.cost}</div>
+      ${cur ? '<div class="skill-desc" style="color:#888;">已选择</div>' : `<button class="action-btn" style="width:100%;margin-top:6px;background:${d.color};" onclick="choosePath('${k}')">${state.path?'改修'+d.name:'选择'+d.name}</button>`}
+    </div>`;
+  });
+  if (p) {
+    html += `<div style="border-top:1px dashed #ddd;margin-top:6px;padding-top:10px;">
+      ${pathPanelStatsHtml()}
+      <button class="action-btn" style="width:100%;margin-top:6px;background:${p.color};" onclick="${p.name==='邪修'?'openMogong()':'openMerit()'}">${p.name==='邪修'?'修习血煞魔功':'功德兑换仙缘宝箱'}</button>
+    </div>`;
+  }
+  showModal('道途 · 正道 / 魔道', html, '关闭');
+}
+window.choosePath = function(k){
+  const old = state.path;
+  if (old === k) { toast('已是此道途'); return; }
+  if (old && old !== k) {
+    if (!confirm(`改修【${PATHS[k].name}】将舍弃当前道途：修为损失 30%、寿元上限 -5 年。确定？`)) return;
+    state.exp = Math.floor((state.exp||0) * 0.7);
+    state.lifespan = Math.max(30, (state.lifespan || 80) - 5);
+    toast(`已改修【${PATHS[k].name}】，修为损失三成`);
+  } else {
+    toast(`已选择【${PATHS[k].name}】道途！`);
+  }
+  state.path = k;
+  render(); saveState();
+  setTimeout(() => {
+    if ($('globalModal').classList.contains('active') && $('modalTitle').textContent.includes('人物')) { $('btn-ui-char').click(); }
+    else { openPathPanel(); }
+  }, 60);
+}
+/* ================= B 档：邪修·魔功 与 正修·功德 ================= */
+// 魔功：仅在邪修时可练。每级加攻/修炼，养成代价消耗（寿元/材料），业障会随之增长
+const MOGONG_MAX = 10;
+function mogongLv(){ return state.mogong || 0; }
+function mogongBonus(){
+  const lv = mogongLv();
+  return { atkMul: 0.06 * lv, cultMul: 0.2 * lv };   // 每级：攻击+6%、修炼+20%
+}
+function mogongRateBonus(){ return (pathObj() && pathObj().name==='邪修') ? mogongBonus().cultMul : 0; }
+function mogongCost(){ return { stone: 3000 * (mogongLv()+1), herbs: 30 * (mogongLv()+1), yaodan: 5 * (mogongLv()+1) }; }
+window.openMogong = function(){
+  if (!pathObj() || pathObj().name !== '邪修') { toast('魔功乃邪修专属，正修者无法修习'); return; }
+  const lv = mogongLv(), maxed = lv >= MOGONG_MAX, c = mogongCost();
+  const _mb = mogongBonus();
+  let html = `<p style="font-size:12px;color:#8e2b2b;margin-bottom:6px;">魔功 · 血煞魔功　<b>Lv.${lv}/${MOGONG_MAX}</b></p>
+    <p style="font-size:12px;color:#2e7d5b;margin-bottom:4px;">当前加成：攻击 +${Math.round(_mb.atkMul*100)}%、修炼速度 +${Math.round(_mb.cultMul*100)}%</p>
+    <p style="font-size:12px;color:#a94442;margin-bottom:8px;">业障：<b>${state.demerit||0}</b>（每点降低突破成功率 2%，上限 -20%）</p>
+    ${(state.demerit||0) >= 5 ? `<p style="font-size:12px;color:#8e2b2b;margin-bottom:8px;">⚠ 业障 ≥5，约每 <b>${demonPeriodSec()}</b> 秒会引来心魔劫（业障越重越频繁），击败可清业障。</p>` : `<p style="font-size:12px;color:#888;margin-bottom:8px;">业障 ≥5 后会定期引心魔劫。</p>`}
+    <p style="font-size:12px;color:#555;margin-bottom:4px;">升到 Lv.${lv+1}：灵石 <b>${fmtBig(c.stone)}</b>　灵草 <b>${c.herbs}</b>　妖丹 <b>${c.yaodan}</b></p>
+    <p style="font-size:11px;color:#888;margin-bottom:10px;">修炼魔功会沾染业障（+2）——魔功越深，突破越易被心魔反噬。</p>`;
+  if (maxed) html += `<p style="font-size:12px;color:#b8860b;">魔功已至圆满。</p>`;
+  else {
+    const ok = state.stone >= c.stone && matQty('herb') >= c.herbs && matQty('yaodan') >= c.yaodan;
+    html += `<button class="action-btn" style="width:100%;background:#8e2b2b;" ${ok?'':'disabled'} onclick="upgradeMogong()">修习魔功（升 1 级，业障+2）</button>`;
+  }
+  showModal('血煞魔功', html, '关闭');
+}
+window.upgradeMogong = function(){
+  if (!pathObj() || pathObj().name !== '邪修') { toast('非邪修，无法修习'); return; }
+  const lv = mogongLv(); if (lv >= MOGONG_MAX) { toast('魔功已满级'); return; }
+  const c = mogongCost();
+  if (state.stone < c.stone || matQty('herb') < c.herbs || matQty('yaodan') < c.yaodan) { toast('资源不足：' + `灵石${fmtBig(c.stone)}/灵草${c.herbs}/妖丹${c.yaodan}`); return; }
+  state.stone -= c.stone; matAdd('herb', -c.herbs); matAdd('yaodan', -c.yaodan);
+  state.mogong = lv + 1; state.demerit = (state.demerit||0) + 2;
+  toast(`修习魔功至 Lv.${state.mogong}！业障 +2`);
+  render(); saveState();
+  setTimeout(() => { openMogong(); }, 70);
+}
+// 心魔劫：业障 ≥ 6 且为邪修时，由突破失败触发；渡劫成功可消业障
+function maybeInnerDemon(){
+  if (!(pathObj() && pathObj().name==='邪修')) return;
+  if ((state.demerit||0) < 6) { state.demerit = Math.max(0, (state.demerit||0) - 1); return; }  // 业障低则缓慢自消
+  showModal('心魔劫',
+    `业障深重，心魔骤起！<br>道心受扰，业障急需化解。<br>
+     <span style="font-size:12px;color:#888;">击败心魔可消散业障；战败则业障反噬。<span style="color:#8e2b2b;">（心魔战力 ×1.2 起，业障越重越强）</span></span>
+     <div style="margin-top:10px;font-size:13px;">心魔强度：约 <b>${Math.round((state.demerit||0) * 12)}%</b> 你的战力</div>`,
+    '迎战心魔', () => startInnerDemonFight());
+}
+// 定期心魔：业障 ≥ 5 的邪修，按业障越重间隔越短，在安全时机主动来袭
+const DEMON_PERIOD_BASE = 180;   // 业障=5 时约 180 秒一次，业障越高越短
+function demonPeriodSec(){ return Math.max(45, Math.round(DEMON_PERIOD_BASE / (1 + (state.demerit||0) * 0.12))); }
+function tryAmbientDemon(){
+  if (!(pathObj() && pathObj().name==='邪修')) { state.demonAcc = 0; return; }
+  if ((state.demerit||0) < 5) { state.demonAcc = 0; return; }
+  // 安全时机才来袭：不在战斗、没开着弹窗、在游戏主界面
+  const modalOpen = $('globalModal') && $('globalModal').classList.contains('active');
+  const combatOn = (typeof combatScreen !== 'undefined') && combatScreen.classList.contains('active');
+  if (modalOpen || combatOn || (typeof inCombat !== 'undefined' && inCombat)) return;
+  state.demonAcc = (state.demonAcc || 0) + 1;
+  if (state.demonAcc >= demonPeriodSec()) {
+    state.demonAcc = 0;
+    toast('业障翻涌，心魔将至……');
+    setTimeout(() => maybeInnerDemon(), 300);
+  }
+}
+function startInnerDemonFight(){
+  const st = getStats();
+  const demonHp = Math.round(st.hp * 1.2 + (state.demerit||0) * 5);
+  const demonAtkMul = 1 + Math.min(0.6, (state.demerit||0) * 0.05);
+  currentCombatEvent = { name:'心魔', drop:null, tier:'demon', rare:false, isDemon:true, demonAtkMul };
+  startCombat({ enemyName:'心魔劫', enemyHp: demonHp, rewardExp: 0, rewardStone: 0 });
+}
+function onInnerDemonWin(){
+  state.demerit = 0;
+  toast('心魔已除，业障尽消！');
+}
+// 正修·功德：降妖获得功德，可换仙缘宝箱
+function meritRateBonus(){ return (pathObj() && pathObj().name==='正修') ? Math.floor((state.merit||0) / 100) : 0; }  // 每100功德+1/秒
+function addMerit(n){ if (pathObj() && pathObj().name==='正修') { state.merit = (state.merit||0) + n; } }
+window.openMerit = function(){
+  if (!pathObj() || pathObj().name !== '正修') { toast('功德乃正修专属'); return; }
+  const m = state.merit||0;
+  let html = `<p style="font-size:13px;color:#2e7d5b;margin-bottom:6px;">功德：<b>${m}</b></p>
+    <p style="font-size:12px;color:#555;margin-bottom:4px;">功德护佑：每 100 功德，修炼速度 +1/秒（当前 +${meritRateBonus()}/秒）</p>
+    <p style="font-size:12px;color:#888;margin-bottom:10px;">降妖伏魔、正经事可积功德；可兑换仙缘宝箱。</p>`;
+  const cost = 50;
+  html += `<button class="action-btn" style="width:100%;background:#2e7d5b;" ${m>=cost?'':'disabled'} onclick="exchangeMerit()">兑换仙缘宝箱（消耗 ${cost} 功德）</button>`;
+  showModal('功德', html, '关闭');
+}
+window.exchangeMerit = function(){
+  const cost = 50; if ((state.merit||0) < cost) { toast('功德不足'); return; }
+  state.merit -= cost;
+  const g = Math.floor(30 * Math.pow(1.35, (state.level||1) - 1) * (8 + Math.random()*8));
+  state.stone += g;
+  const pool = ['qiannian','dujiehua','lingjing','yaodan']; const id = pool[Math.floor(Math.random()*pool.length)];
+  const n = 2 + Math.floor(Math.random()*3); matAdd(id, n);
+  toast(`仙缘宝箱：灵石+${fmtBig(g)}，${matName(id)}×${n}`);
+  render(); saveState();
+  setTimeout(() => { openMerit(); }, 70);
+}
+function pathPanelStatsHtml(){
+  const d = pathObj(); if (!d) return '';
+  if (d.name === '邪修') return `<p style="font-size:12px;color:#8e2b2b;">魔功 Lv.${mogongLv()}/${MOGONG_MAX}　业障 ${state.demerit||0}（↑降突破率）</p>`;
+  return `<p style="font-size:12px;color:#2e7d5b;">功德 ${state.merit||0}（↑修炼 +${meritRateBonus()}/秒）</p>`;
+}
+
 // 中文大数格式：万/亿/兆/京/垓…
 function fmtBig(num){
   num = Math.floor(num || 0);
@@ -585,22 +768,36 @@ const PILLS = [
   { id: 'jiedan',       name: '结金丹', cat: '突破',   recipe: { herb: 12, lingzhi: 6, lingjing: 4, yaodan: 3 },               effect: { type: 'breakthrough' },  use: 'breakthrough', desc: '筑基九→金丹 大境界突破所需，必备。' },
   { id: 'ningying',     name: '凝婴丹', cat: '突破',   recipe: { herb: 20, lingzhi: 10, lingjing: 8, yaodan: 6, qiannian: 2 },   effect: { type: 'breakthrough' },  use: 'breakthrough', desc: '金丹九→元婴 大境界突破所需（抗心魔），必备。' },
   { id: 'yanghun',      name: '养魂丹', cat: '突破',   recipe: { herb: 30, lingzhi: 15, lingjing: 12, yaodan: 10, qiannian: 3, dujiehua: 2 }, effect: { type: 'breakthrough' }, use: 'breakthrough', desc: '元婴九→出窍 大境界突破所需（温养元神），必备。' },
+  { id: 'shenfen',      name: '分神丹', cat: '突破',   recipe: { herb: 40, lingzhi: 20, lingjing: 18, yaodan: 14, qiannian: 5, dujiehua: 4 }, effect: { type: 'breakthrough' }, use: 'breakthrough', desc: '出窍九→分神 大境界突破所需（分化元神），必备。' },
+  { id: 'heti',         name: '合体丹', cat: '突破',   recipe: { herb: 50, lingzhi: 28, lingjing: 24, yaodan: 20, qiannian: 8, dujiehua: 6, lingye: 3 }, effect: { type: 'breakthrough' }, use: 'breakthrough', desc: '分神九→合体 大境界突破所需（神体合一），必备。' },
+  { id: 'dongxu',       name: '洞虚丹', cat: '突破',   recipe: { herb: 60, lingzhi: 36, lingjing: 30, yaodan: 26, qiannian: 12, dujiehua: 9, lingye: 6 }, effect: { type: 'breakthrough' }, use: 'breakthrough', desc: '合体九→洞虚 大境界突破所需（洞彻虚空），必备。' },
   { id: 'heal',         name: '疗伤丹', cat: '疗伤',   recipe: { herb: 2, shougu: 1 },                                         effect: { type: 'healFull' },      use: 'battle',       desc: '战斗中气血过低自动服用，气血回满。' },
-  { id: 'qi',           name: '聚气丹', cat: '修为',   recipe: { herb: 3, lingzhi: 1 },                                        effect: { type: 'expGain' },       use: 'manual',       desc: '手动服用，立即获得约当前突破所需 50% 的修为。' },
+  { id: 'qi',           name: '聚气丹', cat: '修为',   recipe: { herb: 3, lingzhi: 1 },                                        effect: { type: 'expGain', fixed: 500 },   use: 'manual',  cap: 99, desc: '手动服用，立即获得固定 500 修为（不随境界浮动）。' },
   { id: 'marrow',       name: '洗髓丹', cat: '永久',   recipe: { lingzhi: 2, xuantie: 3, yaodan: 1 },                          effect: { type: 'permAtkHp', atk: 2, hp: 20 }, use: 'manual', desc: '手动服用，永久 攻击+2、气血上限+20。' },
-  { id: 'tribulation',  name: '渡劫丹', cat: '渡劫',   recipe: { qiannian: 1, lingjing: 2, dujiehua: 1 },                      effect: { type: 'tribulation' },   use: 'breakthrough', desc: '渡劫（大境界突破）时服用，失败也不损修为。' }
+  { id: 'chiyang',      name: '赤阳丹', cat: '永久',   recipe: { zhusha: 4, xuantie: 6, yaodan: 2 },                           effect: { type: 'permAtkHp', atk: 3, hp: 30 }, use: 'manual', desc: '朱砂淬体所炼，手动服用，永久 攻击+3、气血上限+30。' },
+  { id: 'lingxi',       name: '灵犀丹', cat: '修为',   recipe: { lingye: 2, lingzhi: 3, qiannian: 1 },                         effect: { type: 'expGain', fixed: 3000 },  use: 'manual', cap: 99, desc: '灵液凝丹，手动服用，立即获得固定 3000 修为（不随境界浮动）。' },
+  { id: 'tribulation',  name: '渡劫丹', cat: '渡劫',   recipe: { qiannian: 1, lingjing: 2, dujiehua: 1 },                      effect: { type: 'tribulation' },   use: 'breakthrough', desc: '大境界突破时自动护体：若突破失败自动消耗 1 颗，修为不受损。' }
 ];
 // 给 id!=='breakthrough' 的丹药隐式默认值（pillBag/pillQty 容错）
 function _pillDefaultBag(){ const o={}; PILLS.forEach(p=>{ if(p.id!=='breakthrough') o[p.id]=0; }); return o; }
 function pillObj(id){ return PILLS.find(p => p.id === id); }
+// 突破类丹药（突破/渡劫时服用）：不设上限，可无限积累
+function isBreakPill(id){ const p = pillObj(id); return !!p && p.use === 'breakthrough'; }
+// 其他丹药（疗伤/修为/永久等消耗丹）：统一上限
+const PILL_CAP = 999;
+function pillCap(id){ if (isBreakPill(id) || id === 'breakthrough') return Infinity; const p = pillObj(id); return (p && p.cap) || PILL_CAP; }
 function pillQty(id){
   if (id === 'breakthrough') return state.pills || 0;
   return (state.pillBag && state.pillBag[id]) || 0;
 }
+function pillFull(id){ const c = pillCap(id); return c !== Infinity && pillQty(id) >= c; }
 function pillAdd(id, n){
   n = n || 0;
   if (id === 'breakthrough') { state.pills = (state.pills || 0) + n; return; }
-  state.pillBag = state.pillBag || {}; state.pillBag[id] = (state.pillBag[id] || 0) + n;
+  state.pillBag = state.pillBag || {};
+  const cur = state.pillBag[id] || 0;
+  const c = pillCap(id);
+  state.pillBag[id] = (c === Infinity) ? (cur + n) : Math.min(c, cur + n);   // 仅设上限的丹药夹取
 }
 function pillUse1(id){
   if (id === 'breakthrough') { state.pills -= 1; return; }
@@ -631,6 +828,8 @@ function loadState(){
     if (!o || typeof o !== 'object') return false;
     for (const k in _STATE_DEF) { if (!(k in o)) o[k] = _STATE_DEF[k]; }   // 旧档缺字段兜底
     Object.assign(state, o);
+    // 旧档丹药超上限的，加载时夹回上限（突破类不受限，按各自上限）
+    if (state.pillBag) { for (const k in state.pillBag) { const c = pillCap(k); if (c !== Infinity && state.pillBag[k] > c) state.pillBag[k] = c; } }
     return true;
   } catch(e) { return false; }
 }
@@ -644,9 +843,10 @@ const LIFESPAN_YEAR_SEC = 900;          // 现实 900 秒 = 游戏 1 岁（15 �
 // 突破一层延寿：按境界表 _LEVEL_LIFE 查（炼气 3~45、炼气九→筑基 80、筑基 30~300）
 function breakLifeBonus(oldLevel){
   const lv = Math.max(1, Math.min(oldLevel, MAX_LEVEL));
-  return _LEVEL_LIFE[lv - 1] || 3;
+  const base = _LEVEL_LIFE[lv - 1] || 3;
+  return Math.round(base * (1 + (pathObj() ? pathObj().lifeMul : 0)));   // 正修延寿 +10%，邪修 -10%
 }
-function getRealRate(){ return (state.rate + (state.arrayLevel - 1) * 1.5) * (1 + (state.rebirth || 0) * 0.1 + (typeof sectRankExpMul==='function'?sectRankExpMul():0) + skillCultMul()); }   // 转世+宗门身份+主修功法加成
+function getRealRate(){ return (state.rate + (state.arrayLevel - 1) * 1.5) * (1 + (state.rebirth || 0) * 0.1 + (typeof sectRankExpMul==='function'?sectRankExpMul():0) + skillCultMul() + (typeof buildBonus==='function'?(buildBonus('skill')+buildBonus('hall')):0) + (pathObj() ? pathObj().cultMul : 0) + (typeof mogongRateBonus==='function'?mogongRateBonus():0) + (typeof factionRateBonus==='function'?factionRateBonus():0) + (typeof talentCultMul==='function'?talentCultMul():0)) + (typeof beastRateTotal==='function'?beastRateTotal():0) + (typeof meritRateBonus==='function'?meritRateBonus():0); }   // 转世+宗门+功法+建筑+道途+魔功+阵营+转世天赋 加成，灵兽/功德固定加成
 
 /* ================= 功法体系（品阶 + 主修被动 + 战斗主动） ================= */
 const SKILL_RANK = { '凡人':{cn:'凡人'}, '黄阶':{cn:'黄阶'}, '玄阶':{cn:'玄阶'}, '地阶':{cn:'地阶'}, '天阶':{cn:'天阶'} };
@@ -681,7 +881,8 @@ function learnedActiveSkills(){ return (state.skills||[]).filter(s => SKILL_DB[s
 
 // 年龄推进：dtSec 秒。quiet=true 时不弹预警 toast；返回 true 表示本次寿元耗尽（已转世）
 function ageTick(dtSec, quiet){
-  state.ageAcc = (state.ageAcc || 0) + dtSec;
+  const _lc = (pathObj() ? pathObj().lifeCostMul : 1.0);   // 邪修寿元消耗 ×1.5
+  state.ageAcc = (state.ageAcc || 0) + dtSec * _lc;
   while (state.ageAcc >= LIFESPAN_YEAR_SEC) {
     state.ageAcc -= LIFESPAN_YEAR_SEC;
     state.age = (state.age || 16) + 1;
@@ -711,7 +912,7 @@ const MONTH_EVENTS = [
   { id: 'qi',  name: '宗门赐福', run: () => { const g = Math.floor(getRealRate() * 60); state.exp += g; return `宗门赐下灵气，修为 +${g}`; } },
   { id: 'stone', name: '灵矿丰收', run: () => { const g = 50 + Math.floor(Math.random()*100); state.stone += g; return `灵矿丰收，灵石 +${g}`; } },
   { id: 'herb', name: '灵雨普降', run: () => { state.herbs += 5; return '灵雨普降，灵草 +5'; } },
-  { id: 'contrib', name: '宗门嘉奖', run: () => { const g = 10 + Math.floor(Math.random()*20); state.contrib += g; return `宗门嘉奖，贡献 +${g}`; } },
+  { id: 'contrib', name: '宗门嘉奖', run: () => { const g = Math.floor((10 + Math.floor(Math.random()*20)) * (1 + (pathObj()?pathObj().contribMul:0))); state.contrib += g; return `宗门嘉奖，贡献 +${g}`; } },
   { id: 'nothing', name: '风平浪静', run: () => '这个月风平浪静，宗门上下安然修行。' }
 ];
 // 历法推进：dtSec 秒；quiet=true（离线补算）静默结算，只返回触发了的事件文本数组
@@ -734,6 +935,9 @@ function calTick(dtSec, quiet){
 // 寿元耗尽 → 转世（周目）
 function onLifespanEnd(){
   const lv = state.level, rb = (state.rebirth || 0) + 1;
+  // 轮回点：按本世巅峰境界换算
+  const gain = 1 + Math.floor(lv / 5);
+  state.revivalPts = (state.revivalPts || 0) + gain;
   // 重置：境界等级、修为、寿元、聚灵阵等级
   state.level = 1; state.exp = 0;
   state.age = 16; state.lifespan = 80; state.ageAcc = 0; state._lifeWarned = false;
@@ -744,10 +948,54 @@ function onLifespanEnd(){
     `<p style="font-size:13px;line-height:1.8;">
       你寿元耗尽，于第 ${lv} 层境界坐化。<br>
       一缕真灵不灭，携前世之记忆与珍藏，<b>转世重修</b>。<br><br>
-      <b style="color:#3a5f50;">保留</b>：装备、背包、功法、材料、灵石、丹药、仆人、宗门身份<br>
+      <b style="color:#3a5f50;">保留</b>：装备、背包、功法、材料、灵石、丹药、仆人、宗门身份、转世天赋<br>
       <b style="color:#a55;">重置</b>：境界等级、修为、寿元、聚灵阵<br>
-      <b style="color:#b8860b;">轮回 ×${rb}</b>　永久修炼速度 +${rb * 10}%</p>`,
+      <b style="color:#b8860b;">轮回 ×${rb}</b>　永久修炼速度 +${rb * 10}%<br>
+      <b style="color:#7a4bd1;">获得轮回点 +${gain}</b>（共 ${state.revivalPts}，可在「人物→转世天赋」加点）</p>`,
     '转世重修');
+}
+
+/* ================= 转世天赋树（永久，转世不重置） ================= */
+const TALENTS = [
+  { key:'cult', name:'悟道', desc:'修炼速度 +5%/级', max:20, eff:0.05, kind:'rate' },
+  { key:'atk',  name:'剑心', desc:'攻击 +5%/级',     max:20, eff:0.05, kind:'atk' },
+  { key:'hp',   name:'炼体', desc:'气血上限 +8%/级', max:20, eff:0.08, kind:'hp' },
+  { key:'luck', name:'天机', desc:'击杀掉落 +5%/级', max:10, eff:0.05, kind:'drop' },
+  { key:'brk',  name:'破境', desc:'突破成功率 +1%/级', max:10, eff:0.01, kind:'brk' }
+];
+function talentLv(key){ return (state.talent && state.talent[key]) || 0; }
+function talentCost(key){ return 1 + Math.floor(talentLv(key) / 3); }   // 每级花费（每3级+1）
+function talentCultMul(){ return talentLv('cult') * 0.05; }
+function talentAtkMul(){ return talentLv('atk') * 0.05; }
+function talentHpMul(){ return talentLv('hp') * 0.08; }
+function talentDropAdd(){ return talentLv('luck') * 0.05; }
+function talentBreakAdd(){ return talentLv('brk') * 0.01; }
+window.openTalent = function(){
+  const pts = state.revivalPts || 0;
+  let html = `<p style="font-size:14px;color:#7a4bd1;margin-bottom:6px;">轮回点：<b>${pts}</b>（转世获得 · 境界越高给越多）</p>
+    <p style="font-size:11px;color:#888;margin-bottom:10px;">转世天赋永久生效、转世不重置，越转越强。轮回 ${state.rebirth||0} 世。</p>
+    <div class="skill-list">`;
+  TALENTS.forEach(t => {
+    const lv = talentLv(t.key), maxed = lv >= t.max, cost = talentCost(t.key), can = !maxed && pts >= cost;
+    html += `<div class="skill-item" style="margin-bottom:8px;">
+      <div class="skill-name" style="font-size:13px;">${t.name} <span style="color:#8b5a2b;font-size:12px;">Lv.${lv}/${t.max}</span></div>
+      <div class="skill-desc">${t.desc}　当前已 +${Math.round(lv * t.eff * 100)}%</div>
+      <button class="action-btn" style="width:100%;margin-top:6px;background:${maxed?'#bbb':'#7a4bd1'};" ${can?'':'disabled'} onclick="upTalent('${t.key}')">${maxed?'已满级':`升级（${cost} 轮回点）`}</button>
+    </div>`;
+  });
+  html += `</div>`;
+  showModal('转世天赋', html, '关闭');
+};
+window.upTalent = function(key){
+  const t = TALENTS.find(x => x.key === key); if (!t) return;
+  const lv = talentLv(key); if (lv >= t.max) { toast('已满级'); return; }
+  const cost = talentCost(key);
+  if ((state.revivalPts || 0) < cost) { toast('轮回点不足'); return; }
+  state.revivalPts -= cost;
+  state.talent = state.talent || {}; state.talent[key] = lv + 1;
+  toast(`${t.name} 升至 Lv.${state.talent[key]}！`);
+  render(); saveState();
+  setTimeout(() => { openTalent(); }, 70);
 }
 
 // need() / realmName() 已在上方按大境界表定义
@@ -782,8 +1030,20 @@ function getStats(){
   atk = Math.round(atk); def = Math.round(def); hp = Math.round(hp);
   // 洗髓丹等永久加成
   if (state.pillBonus) { atk += (state.pillBonus.atk || 0); hp += (state.pillBonus.hp || 0); }
+  // 道途加成：邪修攻高暴高
+  const _dp = pathObj();
+  if (_dp && _dp.atkMul) atk = Math.round(atk * (1 + _dp.atkMul));
+  // 邪修·魔功：血煞加攻
+  if (_dp && _dp.name === '邪修') { const _mb = (typeof mogongBonus==='function') ? mogongBonus() : {}; if (_mb.atkMul) atk = Math.round(atk * (1 + _mb.atkMul)); }
+  // 阵营阶位加攻
+  if (typeof factionAtkMul === 'function' && factionAtkMul()) atk = Math.round(atk * (1 + factionAtkMul()));
+  // 敌境压制：闯对方秘境，攻击被压
+  try { if (typeof intrusionAtkMul === 'function') { const _im = intrusionAtkMul(); if (_im !== 1) atk = Math.max(1, Math.round(atk * _im)); } } catch(e) {}
+  // 转世天赋：剑心加攻、炼体加血
+  if (typeof talentAtkMul === 'function' && talentAtkMul()) atk = Math.round(atk * (1 + talentAtkMul()));
+  if (typeof talentHpMul === 'function' && talentHpMul()) hp = Math.round(hp * (1 + talentHpMul()));
   let power = Math.floor(atk * 2 + def * 1.5 + hp * 0.5);
-  return { atk, def, hp, power, crit: 0.15 + eqCrit, eqSet: sb };   // crit 暴击率（基础15%+词条）
+  return { atk, def, hp, power, crit: 0.15 + eqCrit + (_dp ? (_dp.critAdd || 0) : 0), eqSet: sb };   // crit 暴击率（基础15%+词条+道途）
 }
 
 /* ================= 装备强化 & 分解（强化石）系统 ================= */
@@ -1037,6 +1297,18 @@ function render(){
 
   if($('badge-herb')) $('badge-herb').style.display = state.farmReady > 0 ? 'block' : 'none';
   if($('badge-pill')) $('badge-pill').style.display = state.herbs >= 3 ? 'block' : 'none';
+  // 突破成功率显示（修为满、未满级时显示，含渡劫丹保护提示）
+  if($('break-rate')){
+    if (ready) {
+      const _r = Math.round(breakSuccessRate(state.level) * 100);
+      const hasDujie = pillQty('tribulation') > 0;
+      const guard = (isBigBreak(state.level) && hasDujie) ? '　· 渡劫丹护佑，失败不掉修为' : '';
+      $('break-rate').textContent = `成功率 ${_r}%${guard}`;
+      $('break-rate').style.display = 'block';
+    } else {
+      $('break-rate').style.display = 'none';
+    }
+  }
   if($('array-lvl-txt')) $('array-lvl-txt').textContent = state.arrayLevel;
 
   // A4 主界面信息条
@@ -1117,90 +1389,136 @@ function showModal(title, html, btnText='关闭', callback=null) {
 }
 
 /* ================= 离线收益 & 主循环 ================= */
+// 统一收益结算：把 sec 秒的收益一次性补齐（在线实时结算、切后台补算、离线重开共用）
+//  opts.rate   修为系数：在线补算 1.0；离线重开 0.5（保留原有离线效率）
+//  opts.online true=按在线一秒钟的口径（含仆人挖矿/炼丹）；false=离线精简口径
+function accrue(sec, opts){
+  opts = opts || {};
+  sec = Math.floor(sec || 0);
+  if (sec <= 0) return null;
+  const rate = (opts.rate != null) ? opts.rate : 1.0;
+  const online = !!opts.online;
+  // 1) 修为 + 灵石
+  const earnedExp = Math.floor(getRealRate() * sec * rate);
+  const earnedStone = Math.floor(sec / 10);
+  state.exp += earnedExp; state.stone += earnedStone;
+  // 2) 矿洞基础产出
+  const mx0 = (state.mineAcc && state.mineAcc.xuantie) || 0;
+  mineTick(sec);
+  const mxGain = Math.floor(((state.mineAcc && state.mineAcc.xuantie) || 0) - mx0);
+  // 2b) 挖矿仆（仅在线口径补算）
+  if (online) {
+    const mineRate = servJobRate('mine');
+    if (mineRate > 0) {
+      state.mineAcc = state.mineAcc || { xuantie:0, lingjing:0, zhusha:0, lingye:0 };
+      state.mineAcc.xuantie += 0.05 * mineRate * sec;
+      state.mineAcc.zhusha  += 0.02 * mineRate * sec;
+      const expL = 0.001 * mineRate * sec;
+      if (Math.random() < Math.min(1, expL)) state.mineAcc.lingjing = (state.mineAcc.lingjing||0) + 1;
+    }
+  }
+  // 3) 灵田生长 + 仆人自动收获
+  const farmProduced = Math.floor(sec / 10);
+  let herbsGain = 0;
+  const farmServants = (state.servants || []).filter(s => s.job === 'farm');
+  if (farmServants.length > 0) {
+    let harvSum = 0; farmServants.forEach(s => harvSum += servantTierObj(s.tier).mul);
+    const harvested = Math.min(farmProduced + (state.farmReady || 0), Math.floor(sec * harvSum));
+    herbsGain = harvested;
+    state.herbs += harvested;
+    state.farmReady = Math.max(0, Math.min(50, (state.farmReady || 0) + farmProduced - harvested));
+  } else {
+    state.farmReady = Math.min(50, (state.farmReady || 0) + farmProduced);
+  }
+  // 4) 仆人聚灵补修为
+  const servantExp = Math.floor(servantRate() * sec * rate);
+  state.exp += servantExp;
+  // 4b) 炼丹仆自动炼丹（仅在线口径补算）
+  if (online) {
+    const arate = servJobRate('alchemy');
+    if (arate > 0) {
+      const interval = Math.max(3, Math.round(5 / arate));
+      let tries = Math.floor(sec / interval); if (tries > 500) tries = 500;
+      for (let i = 0; i < tries; i++) {
+        let crafted = false;
+        for (const p of PILLS) {
+          if (pillFull(p.id)) continue;
+          if (matHas(p.recipe)) { matPay(p.recipe); pillAdd(p.id, 1); crafted = true; break; }
+        }
+        if (!crafted) break;
+      }
+    }
+  }
+  // 5) 历法推进（静默）
+  const firedEvents = calTick(sec, true);
+  // 6) 寿元推进（warn=在线时才提示寿元将尽；离线和后台批量静默）
+  const ageBefore = Math.floor(state.age || 16);
+  const died = ageTick(sec, !opts.warn);
+  const ageAfter = Math.floor(state.age || 16);
+  return { sec, earnedExp, servantExp, earnedStone, mxGain, herbsGain, firedEvents, ageBefore, ageAfter, died };
+}
+
+// 闭关结算面板（离线重开用）
+function showSeclusionReport(r){
+  const evSummary = (r.firedEvents && r.firedEvents.length)
+    ? `<br>历法流逝：${r.firedEvents.length} 个月份（至 ${r.firedEvents[r.firedEvents.length-1].year}年${r.firedEvents[r.firedEvents.length-1].month}月）`
+    : '';
+  showModal('离线闭关',
+    `你闭关了 ${Math.floor(r.sec/60)} 分钟。<br>
+     修为 +${fmtBig(r.earnedExp + r.servantExp)}　灵石 +${r.earnedStone}<br>
+     ${r.mxGain>0?`矿洞产出 玄铁+${r.mxGain}　`:''}${r.herbsGain>0?`灵草 +${r.herbsGain}　`:''}<br>
+     岁月流逝：${r.ageBefore} → ${r.ageAfter} 岁${evSummary}`, '出关');
+}
+
 function initOffline() {
   try {
     const now = Date.now();
     const lastTime = parseInt(localStorage.getItem('lastSaveTime') || now);
     const diffSec = Math.floor((now - lastTime) / 1000);
     if (diffSec > 60) {
-      // 1) 修为 + 灵石（原逻辑）
-      const earnedExp = Math.floor(getRealRate() * diffSec * 0.5);
-      const earnedStone = Math.floor(diffSec / 10);
-      state.exp += earnedExp; state.stone += earnedStone;
-      // 2) 矿洞补矿
-      const mx0 = (state.mineAcc && state.mineAcc.xuantie) || 0;
-      mineTick(diffSec);
-      const mxGain = Math.floor(((state.mineAcc && state.mineAcc.xuantie) || 0) - mx0);
-      // 3) 灵田生长 + 仆人自动收获
-      const farmProduced = Math.floor(diffSec / 10);
-      let herbsGain = 0;
-      const farmServants = (state.servants || []).filter(s => s.job === 'farm');
-      if (farmServants.length > 0) {
-        let harvSum = 0; farmServants.forEach(s => harvSum += servantTierObj(s.tier).mul);
-        const harvested = Math.min(farmProduced + (state.farmReady || 0), Math.floor(diffSec * harvSum));
-        herbsGain = harvested;
-        state.herbs += harvested;
-        state.farmReady = Math.max(0, Math.min(50, (state.farmReady || 0) + farmProduced - harvested));
-      } else {
-        state.farmReady = Math.min(50, (state.farmReady || 0) + farmProduced);
-      }
-      // 4) 仆人聚灵补修为
-      const servantExp = Math.floor(servantRate() * diffSec * 0.5);
-      state.exp += servantExp;
+      const r = accrue(diffSec, { rate: 0.5 });
       render();
-      // 5) 历法推进（静默）
-      const firedEvents = calTick(diffSec, true);
-      const evSummary = firedEvents.length ? `<br>历法流逝：${firedEvents.length} 个月份（至 ${firedEvents[firedEvents.length-1].year}年${firedEvents[firedEvents.length-1].month}月）` : '';
-      // 6) 离线变老
-      const ageBefore = Math.floor(state.age || 16);
-      const died = applyOfflineAging(diffSec);
-      const ageAfter = Math.floor(state.age || 16);
-      if (!died) {
-        showModal('离线闭关',
-          `你闭关了 ${Math.floor(diffSec/60)} 分钟。<br>
-           修为 +${fmtBig(earnedExp + servantExp)}　灵石 +${earnedStone}<br>
-           ${mxGain>0?`矿洞产出 玄铁+${mxGain}　`:''}${herbsGain>0?`灵草 +${herbsGain}　`:''}<br>
-           岁月流逝：${ageBefore} → ${ageAfter} 岁${evSummary}`, '出关');
-      }
+      if (r && !r.died) showSeclusionReport(r);
     }
-    setInterval(() => { try { localStorage.setItem('lastSaveTime', Date.now()); } catch(e){} }, 5000);
+    setInterval(() => { if (document.hidden) return; try { localStorage.setItem('lastSaveTime', Date.now()); } catch(e){} }, 5000);
   } catch (e) {}
 }
 initOffline();
 saveState();   // 读完档先落一次盘
 maybeFirstGuide();   // 首次进入弹新手引导
 
-let tickCount = 0;
-setInterval(() => { 
-  const earned = getRealRate();
-  state.exp += earned; 
-  // 仆人：自动聚灵（按资质加修为）+ 灵田仆自动收获
-  if (state.servants && state.servants.length) {
-    state.exp += servantRate();
-    const farmCnt = state.servants.filter(s => s.job === 'farm').length;
-    if (farmCnt > 0 && state.farmReady > 0) {
-      let rate = 0;
-      state.servants.forEach(s => { if (s.job === 'farm') rate += servantTierObj(s.tier).mul; });
-      const take = Math.min(state.farmReady, Math.max(1, Math.round(rate)));
-      state.farmReady -= take; state.herbs += take;
+// 后台/退出期间累积的秒数（切回来按真实时长一次性补齐）
+let _hiddenAcc = 0, _hiddenAt = 0;
+function flushHidden(){
+  if (_hiddenAt > 0) { _hiddenAcc += Math.max(0, (Date.now() - _hiddenAt) / 1000); _hiddenAt = 0; }
+  if (_hiddenAcc > 0){
+    const sec = Math.min(Math.round(_hiddenAcc), 86400);   // 单次最多补 1 天，防异常跳变
+    _hiddenAcc = 0;
+    const r = accrue(sec, { rate: 1.0, online: true, warn: true });
+    if (r && sec > 60 && !r.died){
+      showModal('闭关归来',
+        `你离开了 ${Math.floor(sec/60)} 分钟，闭关未曾停歇。<br>
+         修为 +${fmtBig(r.earnedExp + r.servantExp)}　灵石 +${r.earnedStone}<br>
+         ${r.mxGain>0?`矿洞产出 玄铁+${r.mxGain}　`:''}${r.herbsGain>0?`灵草 +${r.herbsGain}　`:''}<br>
+         岁月流逝：${r.ageBefore} → ${r.ageAfter} 岁`, '出关');
     }
-    // 挖矿仆：每秒额外产矿（资质越高越多，进 mineAcc 待收取）
-    const mineRate = servJobRate('mine');
-    if (mineRate > 0) {
-      state.mineAcc = state.mineAcc || { xuantie:0, lingjing:0, zhusha:0, lingye:0 };
-      state.mineAcc.xuantie += 0.05 * mineRate;
-      state.mineAcc.zhusha  += 0.02 * mineRate;
-      if (Math.random() < 0.001 * mineRate) state.mineAcc.lingjing = (state.mineAcc.lingjing||0) + 1;
-    }
+    render();
   }
-  // 炼丹仆：每 5 秒尝试自动炼一颗可炼的丹药（有材料、未满 99）
-  servantAutoAlchemy();
-  mineTick(1);   // 矿洞每秒累积矿石
-  ageTick(1);    // 寿元：年龄推进（每 900 秒 +1 岁）
-  calTick(1, false);   // 历法：每 75 秒 +1 月，触发月度事件
-  render(); 
-  
+  // 已结算到此刻：同步存档时间戳，避免切回后立即关页被重开时的离线补算重复计一次
+  try { localStorage.setItem('lastSaveTime', Date.now()); } catch(e){}
+  _hiddenAt = 0;   // 复位，前台可见期间不计入离开时长
+}
+function bankHidden(){ if (!_hiddenAt) _hiddenAt = Date.now(); }
+
+let tickCount = 0;
+setInterval(() => {
+  if (document.hidden) { return; }   // 后台不逐秒空转：切回来时按真实离开时长一次性补齐
+  const earned = getRealRate();
+  accrue(1, { rate: 1.0, online: false, warn: true });   // 在线 1 秒（含仆人与各系统）
+  render();
   tickCount++;
+  if (typeof tryAmbientDemon === 'function') tryAmbientDemon();   // 邪修业障定期引心魔
+  if (typeof tryHostileHunt === 'function') tryHostileHunt();      // 闯敌境定期遭追杀
   if (tickCount % 10 === 0) saveState();   // 每 10 秒自动存档
   if (tickCount % 5 === 0) {
     const avatar = $('avatarImg');
@@ -1214,10 +1532,13 @@ setInterval(() => {
   }
 }, 1000);
 
-// 页面隐藏/关闭时立即存档（只存数据、不刷时间戳，保留离线时长用于下次补算）
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveState({stampTime:false}); });
-window.addEventListener('pagehide', () => saveState({stampTime:false}));
-window.addEventListener('beforeunload', () => saveState({stampTime:false}));
+// 页面隐藏/关闭：立即存档（只存数据、不刷时间戳），并开始累计离开时长
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { saveState({stampTime:false}); bankHidden(); }
+  else if (!document.hidden) { flushHidden(); }
+});
+window.addEventListener('pagehide', () => { saveState({stampTime:false}); bankHidden(); });
+window.addEventListener('beforeunload', () => { saveState({stampTime:false}); bankHidden(); });
 
 setInterval(() => { if (state.farmReady < 50) { state.farmReady++; render(); } }, 10000);
 
@@ -1240,6 +1561,10 @@ $('btn-break').addEventListener('click', () => {
     if (Math.random() < rate) {
       state.level++; state.exp = Math.max(0, state.exp - n); state.rate += 1;
       toast(`服下${pillObj(pillId).name}，成功突破至${BIG_REALMS[_LEVEL_BIG[state.level - 1]].name}期！`); ok = true;
+    } else if (pillQty('tribulation') > 0) {
+      // 突破失败：若有渡劫丹，自动消耗一颗护体，修为无损
+      pillUse1('tribulation');
+      toast(`突破未成，但【渡劫丹】护体，修为无损（渡劫丹 -1）`);
     } else {
       state.exp = Math.max(0, Math.floor(state.exp * 0.8));
       toast(`服下${pillObj(pillId).name}，但突破失败，修为略损（丹已消耗）`);
@@ -1253,6 +1578,8 @@ $('btn-break').addEventListener('click', () => {
     state.exp = Math.max(0, Math.floor(state.exp * 0.7));
     toast('突破失败，修为受损');
   }
+  // 突破失败且为邪修：可能引来心魔
+  if (!ok && pathObj() && pathObj().name === '邪修' && typeof maybeInnerDemon === 'function') { setTimeout(maybeInnerDemon, 400); }
   // 突破成功 → 延寿
   if (ok) {
     const add = breakLifeBonus(oldLv);
@@ -1281,6 +1608,80 @@ const SECT_RANKS = [
 ];
 function sectRankLevel(){ return Math.min(SECT_RANKS.length - 1, state.sectRank || 0); }
 function sectRankName(){ return SECT_RANKS[sectRankLevel()].name; }
+
+/* ================= 宗门建筑升级（花贡献+灵石，各级给全局加成） ================= */
+// 键：hall(宗门大殿) quest(任务大殿) skill(藏经阁) beast(灵兽园) servant(杂役堂)
+const BUILDINGS = [
+  { key:'hall',    name:'宗门大殿', desc:'提升身份特权加成', max:10 },
+  { key:'quest',   name:'任务大殿', desc:'提升杂务贡献/修为产出', max:10 },
+  { key:'skill',   name:'藏经阁',   desc:'提升全局修炼速度', max:10 },
+  { key:'beast',   name:'灵兽园',   desc:'提升灵兽修炼加成与成长', max:10 },
+  { key:'servant', name:'杂役堂',   desc:'提升仆人上限并降低招募花费', max:10 }
+];
+function buildLv(key){ return (state.builds && state.builds[key]) || 1; }
+function buildCost(key){
+  const lv = buildLv(key);
+  return { contrib: 60 * lv, stone: 1500 * lv };
+}
+function buildBonus(key){
+  const lv = buildLv(key) - 1;   // 1 级 = 无加成
+  if (lv <= 0) return 0;
+  switch (key) {
+    case 'hall':    return 0.03 * lv;   // 身份修为加成 +3%/级
+    case 'quest':   return 0.05 * lv;   // 杂务贡献 +5%/级
+    case 'skill':   return 0.04 * lv;   // 全局修炼 +4%/级
+    case 'beast':   return 0.10 * lv;   // 灵兽加成 +10%/级
+    case 'servant': return 0.10 * lv;   // 仆人上限每级 +10%（上限封顶）
+    default: return 0;
+  }
+}
+function buildBeastMul(){ return 1 + buildBonus('beast'); }   // 灵兽加成总倍率
+function buildSkillMul(){ return 1 + buildBonus('skill'); }   // 藏经阁修炼倍率
+function servantMax(){ return SERVANT_MAX + Math.max(0, buildLv('servant') - 1); }   // 杂役堂每级 +1 仆人名额
+
+window.openSectBuild = function(key){
+  const b = BUILDINGS.find(x => x.key === key); if (!b) return;
+  const lv = buildLv(key), cost = buildCost(key), maxed = lv >= b.max;
+  const effectNow = (buildBonus(key) * 100).toFixed(0);
+  let html = `<p style="font-size:14px;margin-bottom:6px;">${b.name}　<b style="color:#8b5a2b;">Lv.${lv}</b> / ${b.max}</p>
+    <p style="font-size:12px;color:#666;margin-bottom:4px;">${b.desc}</p>
+    <p style="font-size:12px;color:#3a5f50;margin-bottom:8px;">当前加成：+${effectNow}%</p>
+    <p style="font-size:12px;color:#555;margin-bottom:4px;">现有贡献：<b style="color:#b8860b">${state.contrib}</b>　灵石：<b>${fmtBig(state.stone)}</b></p>
+    <p style="font-size:12px;color:#555;margin-bottom:10px;">升级到 Lv.${lv+1}：需贡献 <b>${cost.contrib}</b>、灵石 <b>${fmtBig(cost.stone)}</b></p>`;
+  if (maxed) {
+    html += `<p style="font-size:12px;color:#b8860b;">已达最高等级。</p>`;
+  } else {
+    const enough = state.contrib >= cost.contrib && state.stone >= cost.stone;
+    html += `<button class="action-btn" style="width:100%;" ${enough?'':'disabled'} onclick="upgradeBuild('${key}')">升级（消耗 ${cost.contrib} 贡献 / ${fmtBig(cost.stone)} 灵石）</button>`;
+  }
+  showModal(b.name + ' · 升级', html, '关闭');
+}
+window.upgradeBuild = function(key){
+  const b = BUILDINGS.find(x => x.key === key); if (!b) return;
+  if (buildLv(key) >= b.max) { toast('已达最高等级'); return; }
+  const cost = buildCost(key);
+  if (state.contrib < cost.contrib || state.stone < cost.stone) { toast('贡献或灵石不足'); return; }
+  state.contrib -= cost.contrib; state.stone -= cost.stone;
+  state.builds = state.builds || {}; state.builds[key] = buildLv(key) + 1;
+  if (key === 'skill') { state.rate += 2; }   // 藏经阁每次升级额外 +2 基础修炼（大境界突破也照常）
+  toast(`${b.name} 升至 Lv.${buildLv(key)}！`);
+  render(); saveState();
+  setTimeout(() => { openSectBuild(key); }, 70);   // 刷新不关闭，可连升
+}
+// 建筑总览：一次看全部 5 个建筑等级，点某项进升级
+window.openSectBuildMenu = function(){
+  let html = `<p style="font-size:12px;color:#888;margin-bottom:8px;">宗门建筑升级（花贡献+灵石，给全局加成）　现有贡献 <b style="color:#b8860b">${state.contrib}</b>　灵石 <b>${fmtBig(state.stone)}</b></p><div class="skill-list">`;
+  BUILDINGS.forEach(b => {
+    const lv = buildLv(b.key), maxed = lv >= b.max;
+    html += `<div class="skill-item" style="margin-bottom:10px;">
+      <div class="skill-name">${b.name} <span style="color:#8b5a2b;font-size:12px;">Lv.${lv}/${b.max}</span></div>
+      <div class="skill-desc">${b.desc}　当前 +${Math.round(buildBonus(b.key)*100)}%</div>
+      <button class="action-btn" style="width:100%;margin-top:6px;background:${maxed?'#bbb':'#8a7040'};" ${maxed?'disabled':''} onclick="openSectBuild('${b.key}')">${maxed?'已满级':'升级'}</button>
+    </div>`;
+  });
+  html += `</div>`;
+  showModal('宗门建筑升级', html, '关闭');
+}
 function sectRankBonus(){ return SECT_RANKS[sectRankLevel()]; }
 function sectRankExpMul(){ return sectRankBonus().expMul || 0; }
 function sectRankQuestMul(){ return sectRankBonus().questMul || 0; }
@@ -1330,7 +1731,7 @@ window.questRound = function(){
   dq.progress[a] = (dq.progress[a] || 0) + 1;
   if (dq.progress[a] >= q.goal) {
     // 自动结算（贡献受宗门身份特权加成）
-    const contribGain = Math.floor(q.reward.contrib * (1 + sectRankQuestMul()));
+    const contribGain = Math.floor(q.reward.contrib * (1 + sectRankQuestMul() + buildBonus('quest') + (pathObj()?pathObj().contribMul:0)));
     state.contrib += contribGain;
     state.stone += q.reward.stone;
     if (q.reward.pill) state.pills += q.reward.pill;
@@ -1380,6 +1781,11 @@ window.openSectQuest = function() {
       ${btn}
     </div>`;
   });
+  const _ql=buildLv('quest'), _qm=BUILDINGS.find(b=>b.key==='quest').max;
+  html += `<div style="border-top:1px dashed #ddd;margin-top:6px;padding-top:10px;">
+    <p style="font-size:12px;color:#555;margin-bottom:6px;">任务大殿 Lv.${_ql}/${_qm}　<b style="color:#3a5f50;">杂务贡献 +${Math.round(buildBonus('quest')*100)}%</b></p>
+    <button class="action-btn" style="width:100%;background:#8a7040;" ${_ql>=_qm?'disabled':''} onclick="openSectBuild('quest')">升级任务大殿${_ql>=_qm?'（已满级）':''}</button>
+  </div>`;
   showModal('宗门任务', html, '关闭');
 }
 
@@ -1411,6 +1817,12 @@ window.openSectHall = function() {
   } else {
     html += `<p style="font-size:12px;margin-top:12px;color:#b8860b;">已达最高身份：长老。</p>`;
   }
+  // 宗门大殿建筑升级
+  const _bl=buildLv('hall'), _bm=BUILDINGS.find(b=>b.key==='hall').max;
+  html += `<div style="border-top:1px dashed #ddd;margin-top:12px;padding-top:10px;">
+    <p style="font-size:12px;color:#555;margin-bottom:6px;">宗门大殿 Lv.${_bl}/${_bm}　<b style="color:#3a5f50;">身份修为加成 +${Math.round(buildBonus('hall')*100)}%</b></p>
+    <button class="action-btn" style="width:100%;background:#8a7040;" ${_bl>=_bm?'disabled':''} onclick="openSectBuild('hall')">升级宗门大殿${_bl>=_bm?'（已满级）':''}</button>
+  </div>`;
   showModal('宗门大殿', html, '关闭');
 }
 window.promoteSect = function() {
@@ -1438,6 +1850,11 @@ window.openSectSkill = function() {
       ${known(o.name) ? '<div class="skill-desc" style="color:#3a5f50;">已学会</div>' : `<button class="action-btn" style="width:100%; margin-top:8px;" onclick="buySkill('${o.name}', ${o.cost})">兑换 (${o.cost} 贡献)</button>`}
     </div>`;
   });
+  const _sl=buildLv('skill'), _sm=BUILDINGS.find(b=>b.key==='skill').max;
+  html += `<div style="border-top:1px dashed #ddd;margin-top:6px;padding-top:10px;">
+    <p style="font-size:12px;color:#555;margin-bottom:6px;">藏经阁 Lv.${_sl}/${_sm}　<b style="color:#3a5f50;">全局修炼 +${Math.round(buildBonus('skill')*100)}%</b></p>
+    <button class="action-btn" style="width:100%;background:#8a7040;" ${_sl>=_sm?'disabled':''} onclick="openSectBuild('skill')">升级藏经阁${_sl>=_sm?'（已满级）':''}</button>
+  </div>`;
   showModal('藏经阁', html, '关闭');
 }
 
@@ -1453,30 +1870,86 @@ window.buySkill = function(name, cost) {
   } else { toast('贡献度不足！'); }
 }
 
+/* ================= 灵兽园：灵兽养成（认领 / 喂养升级 / 出战加成） ================= */
+const BEAST_COST = 500;
+const BEAST_MAX_LV = 30;
+const BEAST_NAMES = ['九尾灵狐', '雪羽灵鹤', '青鳞灵蛇', '赤焰灵狮', '玄水灵龟', '雷纹灵豹'];
+function beastFeedCost(lv){ return { herb: 10 + 4 * lv, yaodan: 1 + Math.floor(lv / 5) }; }   // 喂养所需
+function beastRateTotal(){   // 所有灵兽提供的总修炼加成
+  let r = 0;
+  (state.beasts || []).forEach(b => { r += beastSingleRate(b); });
+  return Math.floor(r * (typeof buildBeastMul === 'function' ? buildBeastMul() : 1));
+}
+function beastSingleRate(b){ return (b.lv || 1) + Math.floor((b.affinity || 0) / 10); }   // 每级 +1，亲密度每 10 点 +1
+function activeBeastObj(){ return (state.beasts || []).find(b => b.id === state.activeBeast) || null; }
+
 window.openSectBeast = function() {
-  const bought = state.beastCount || 0;
-  let html = `<p style="font-size:13px; margin-bottom:10px;">当前拥有贡献：<b>${state.contrib}</b></p>
-    <div class="skill-item">
-      <div class="skill-name">🦊 九尾灵狐蛋 <span style="font-size:11px;color:#888;">（已认主 ${bought} 只）</span></div>
-      <div class="skill-desc">孵化后获得一只永久增加修炼速度的灵宠（每只 +10%/秒累积，已买可继续买）。</div>
-      <button class="action-btn" style="width:100%; margin-top:8px;" onclick="buyBeast(500)">兑换一只 (500 贡献)</button>
-    </div>
-  `;
+  const a = activeBeastObj();
+  let html = `<p style="font-size:13px; margin-bottom:6px;">当前贡献：<b>${state.contrib}</b>　灵石：<b>${fmtBig(state.stone)}</b></p>
+    <p style="font-size:12px;color:#3a5f50;margin-bottom:8px;">灵兽总加成：<b>+${beastRateTotal()}/秒</b>修炼速度${a?`　（出战：${a.name}）`:''}</p>`;
+  if ((state.beasts || []).length === 0) {
+    html += `<div class="skill-item"><div class="skill-desc">尚无灵兽，先认领一只吧。</div></div>`;
+  } else {
+    html += `<div class="skill-list">`;
+    state.beasts.forEach(b => {
+      const isActive = b.id === state.activeBeast;
+      const maxed = b.lv >= BEAST_MAX_LV;
+      const fc = beastFeedCost(b.lv);
+      const canFeed = matQty('herb') >= fc.herb && matQty('yaodan') >= fc.yaodan;
+      html += `<div class="skill-item" style="margin-bottom:10px;${isActive?'border:1px solid #3cb371;':''}">
+        <div class="skill-name">${b.name} <span style="color:#8b5a2b;font-size:12px;">Lv.${b.lv}</span> <span style="font-size:11px;color:#888;">亲密度 ${b.affinity||0}</span>${isActive?' <span style="color:#3cb371;font-size:11px;">·出战</span>':''}</div>
+        <div class="skill-desc">提供 +${beastSingleRate(b)}/秒 修炼速度</div>
+        <div style="display:flex;gap:6px;margin-top:8px;">
+          <button class="action-btn" style="flex:1;background:#8a7040;" ${(maxed||!canFeed)?'disabled':''} onclick="feedBeast(${b.id})">喂养（灵草×${fc.herb} 妖丹×${fc.yaodan}）${maxed?' 已满级':''}</button>
+          <button class="action-btn" style="flex:1;${isActive?'background:#3cb371;':'background:#5b7c99;'}" ${isActive?'disabled':''} onclick="setActiveBeast(${b.id})">${isActive?'已出战':'出战'}</button>
+        </div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  html += `<div style="border-top:1px dashed #ddd;margin-top:10px;padding-top:10px;">
+    <button class="action-btn" style="width:100%;" onclick="buyBeast(${BEAST_COST})">认领一只灵兽（消耗 ${BEAST_COST} 贡献）</button>
+  </div>`;
+  const _bl=buildLv('beast'), _bm=BUILDINGS.find(b=>b.key==='beast').max;
+  html += `<div style="margin-top:10px;">
+    <p style="font-size:12px;color:#555;margin-bottom:6px;">灵兽园 Lv.${_bl}/${_bm}　<b style="color:#3a5f50;">灵兽加成 +${Math.round(buildBonus('beast')*100)}%</b></p>
+    <button class="action-btn" style="width:100%;background:#8a7040;" ${_bl>=_bm?'disabled':''} onclick="openSectBuild('beast')">升级灵兽园${_bl>=_bm?'（已满级）':''}</button>
+  </div>`;
   showModal('灵兽园', html, '关闭');
 }
 
 window.buyBeast = function(cost) {
-  if (state.contrib >= cost) {
-    state.contrib -= cost;
-    // 直接加基础属性
-    state.rate += 10;
-    state.exp += 5000;
-    state.stone += 2000;
-    state.beastCount = (state.beastCount || 0) + 1;
-    toast(`获得灵狐认主（第 ${state.beastCount} 只）！修炼速度提升！`);
-    render(); saveState();
-    setTimeout(() => { openSectBeast(); }, 60);   // 刷新灵兽园，不关闭，可继续买
-  } else { toast('贡献度不足！'); }
+  if (state.contrib < cost) { toast('贡献度不足！'); return; }
+  state.contrib -= cost;
+  state.beasts = state.beasts || [];
+  const nm = BEAST_NAMES[(state.beastSeq - 1) % BEAST_NAMES.length] || ('灵兽' + state.beastSeq);
+  state.beasts.push({ id: state.beastSeq++, name: nm, lv: 1, exp: 0, affinity: 0 });
+  if (!state.activeBeast) state.activeBeast = state.beasts[state.beasts.length - 1].id;
+  toast(`认领了一只【${nm}】！`);
+  render(); saveState();
+  setTimeout(() => { openSectBeast(); }, 60);   // 刷新灵兽园，不关闭，可继续认领
+}
+
+window.feedBeast = function(id) {
+  const b = (state.beasts || []).find(x => x.id === id); if (!b) return;
+  if (b.lv >= BEAST_MAX_LV) { toast('灵兽已满级'); return; }
+  const fc = beastFeedCost(b.lv);
+  if (matQty('herb') < fc.herb || matQty('yaodan') < fc.yaodan) { toast('材料不足：' + `灵草×${fc.herb} 妖丹×${fc.yaodan}`); return; }
+  matAdd('herb', -fc.herb); matAdd('yaodan', -fc.yaodan);
+  b.lv += 1; b.affinity = (b.affinity || 0) + 3;
+  if (matQty('herb') > 0) {}   // no-op
+  toast(`${b.name} 升到 Lv.${b.lv}！`);
+  render(); saveState();
+  setTimeout(() => { openSectBeast(); }, 60);   // 刷新不关闭，可连续喂养
+}
+
+window.setActiveBeast = function(id) {
+  if (!(state.beasts || []).some(b => b.id === id)) return;
+  state.activeBeast = id;
+  const b = (state.beasts || []).find(x => x.id === id);
+  toast(`${b.name} 已出战！`);
+  render(); saveState();
+  setTimeout(() => { openSectBeast(); }, 60);
 }
 
 /* ================= 洞府逻辑 ================= */
@@ -1488,17 +1961,21 @@ window.openAlchemy = function() {
   let html = `<p style="font-size:12px;color:#888;margin-bottom:8px;">炼丹房 · 按配方消耗材料即可炼制（材料来自灵田 / 挖矿 / 打怪）</p>`;
   // 已持有丹药一览
   html += `<p style="font-size:12px;color:#555;margin-bottom:8px;">持有：` +
-    PILLS.map(p => `${p.name}×${pillQty(p.id)}`).join('　') + `</p>`;
+    PILLS.map(p => { const c = pillCap(p.id); return `${p.name}×${pillQty(p.id)}${c!==Infinity?`/${c}`:''}`; }).join('　') + `</p>`;
   html += `<div class="skill-list">`;
   PILLS.forEach(p => {
-    const ok = matHas(p.recipe);
+    const cap = pillCap(p.id);
+    const capped = cap !== Infinity;
+    const full = pillFull(p.id);
+    const ok = matHas(p.recipe) && !full;
+    const capTip = capped ? `　<span style="color:${full?'#c0392b':'#888'};">上限 ${cap}${full?'（已满）':''}</span>` : '';
     const canUse = (p.use === 'manual') ? `<button class="action-btn" style="width:auto;padding:4px 10px;margin-left:6px;background:#8a7040;" ${pillQty(p.id) <= 0 ? 'disabled' : ''} onclick="usePill('${p.id}')">服用</button>` : '';
     html += `<div class="skill-item">
       <div class="skill-name">${p.name} <span style="font-size:11px;color:#888;">【${p.cat}】</span></div>
       <div class="skill-desc">${p.desc}</div>
-      <div style="font-size:11px;color:#b8860b;margin-top:4px;">配方：${recipeText(p.recipe)}　（持有 ${pillQty(p.id)}）</div>
+      <div style="font-size:11px;color:#b8860b;margin-top:4px;">配方：${recipeText(p.recipe)}　（持有 ${pillQty(p.id)}）${capTip}</div>
       <div style="display:flex;gap:6px;margin-top:6px;">
-        <button class="action-btn" style="flex:1;" ${ok ? '' : 'disabled'} onclick="craftPill('${p.id}')">炼制</button>${canUse}
+        <button class="action-btn" style="flex:1;" ${ok ? '' : 'disabled'} onclick="craftPill('${p.id}')">${full?'已满':'炼制'}</button>${canUse}
       </div>
     </div>`;
   });
@@ -1508,6 +1985,7 @@ window.openAlchemy = function() {
 
 window.craftPill = function(id) {
   const p = pillObj(id); if (!p) return;
+  if (pillFull(id)) { toast(`${p.name}已达上限 ${PILL_CAP}`); return; }
   if (!matHas(p.recipe)) { toast('材料不足：' + recipeText(p.recipe)); return; }
   matPay(p.recipe); pillAdd(id, 1);
   toast(`炼成一颗【${p.name}】！`);
@@ -1520,15 +1998,16 @@ window.usePill = function(id) {
   if (pillQty(id) <= 0) { toast('没有这种丹药'); return; }
   if (p.effect.type === 'expGain') {
     pillUse1(id);
-    const g = Math.floor(need() * 0.5);
+    const _qm = (pathObj() ? pathObj().qiMul : 1);
+    const g = Math.floor(((p.effect.fixed != null) ? p.effect.fixed : Math.floor(need() * (p.effect.ratio || 0.5))) * _qm);
     state.exp += g;
-    toast(`服下聚气丹，修为 +${g}`);
+    toast(`服下${p.name}，修为 +${fmtBig(g)}`);
   } else if (p.effect.type === 'permAtkHp') {
     pillUse1(id);
     state.pillBonus = state.pillBonus || { atk: 0, hp: 0 };
     state.pillBonus.atk += p.effect.atk || 0;
     state.pillBonus.hp += p.effect.hp || 0;
-    toast(`服下洗髓丹，永久 攻击+${p.effect.atk} 气血+${p.effect.hp}！`);
+    toast(`服下${p.name}，永久 攻击+${p.effect.atk} 气血+${p.effect.hp}！`);
   } else {
     toast('这种丹药需在突破/战斗中生效');
     return;
@@ -1679,9 +2158,9 @@ function servantAutoAlchemy(){
   const interval = Math.max(3, Math.round(5 / rate));   // 资质越高越快（3~5秒）
   if (_alchemyT < interval) return;
   _alchemyT = 0;
-  // 逐个试，炼一颗“有材料且持有未满 99”的丹药
+  // 逐个试，炼一颗“有材料且未达上限”的丹药
   for (const p of PILLS) {
-    if (pillQty(p.id) >= 99) continue;
+    if (pillFull(p.id)) continue;
     if (matHas(p.recipe)) { matPay(p.recipe); pillAdd(p.id, 1); return; }
   }
 }
@@ -1692,15 +2171,21 @@ function servantRate(){
   return r;
 }
 window.openServantHall = function(){
-  // 宗门杂役堂：只负责招募
+  // 宗门杂役堂：招募 + 建筑升级
   const cost = servantRecruitCost();
-  const full = state.servants.length >= SERVANT_MAX;
+  const maxS = servantMax();
+  const full = state.servants.length >= maxS;
   const farmCnt = state.servants.filter(s=>s.job==='farm').length;
   const arrayCnt = state.servants.filter(s=>s.job==='array').length;
+  const blv = buildLv('servant'), bmax = BUILDINGS.find(b=>b.key==='servant').max;
   let html = `<p style="font-size:12px;color:#888;margin-bottom:6px;">杂役堂·招募仆人（派工请到「洞府→仆役房」）</p>
-    <p style="font-size:13px;margin-bottom:4px;">当前贡献：<b>${state.contrib}</b>　仆人：<b>${state.servants.length}/${SERVANT_MAX}</b></p>
+    <p style="font-size:13px;margin-bottom:4px;">当前贡献：<b>${state.contrib}</b>　仆人：<b>${state.servants.length}/${maxS}</b></p>
     <p style="font-size:12px;color:#3a5f50;margin-bottom:10px;">在岗：灵田 ${farmCnt} 人 · 聚灵阵 ${arrayCnt} 人</p>
-    <button class="action-btn" style="width:100%;" ${(full||state.contrib<cost)?'disabled':''} onclick="recruitServant()">招募仆人（消耗 ${cost} 贡献）${full?' · 已满员':''}</button>`;
+    <button class="action-btn" style="width:100%;" ${(full||state.contrib<cost)?'disabled':''} onclick="recruitServant()">招募仆人（消耗 ${cost} 贡献）${full?' · 已满员':''}</button>
+    <div style="border-top:1px dashed #ddd;margin-top:12px;padding-top:10px;">
+      <p style="font-size:12px;color:#555;margin-bottom:6px;">杂役堂 Lv.${blv}/${bmax}　<b style="color:#3a5f50;">仆人上限 ${maxS} 人</b></p>
+      <button class="action-btn" style="width:100%;background:#8a7040;" ${blv>=bmax?'disabled':''} onclick="openSectBuild('servant')">升级杂役堂${blv>=bmax?'（已满级）':''}</button>
+    </div>`;
   showModal('杂役堂', html, '关闭');
 };
 // 洞府·仆役房：查看全部仆人 + 派工分配
@@ -1729,7 +2214,7 @@ window.openServantRoom = function(){
 };
 window.recruitServant = function(){
   const cost = servantRecruitCost();
-  if (state.servants.length >= SERVANT_MAX){ toast('仆人名额已满'); return; }
+  if (state.servants.length >= servantMax()){ toast('仆人名额已满'); return; }
   if (state.contrib < cost){ toast('贡献不足'); return; }
   state.contrib -= cost;
   const t = rollServantTier();
@@ -1831,7 +2316,7 @@ window.tpServants = function(){
   const tiers = ['凡仆','灵仆','道仆'];
   state.servants = state.servants || [];
   for (let i = 0; i < 3; i++) {
-    if (state.servants.length >= SERVANT_MAX) break;
+    if (state.servants.length >= servantMax()) break;
     state.servants.push({ id: state.servantSeq++, name: '测试仆' + (i + 1), tier: tiers[i % tiers.length], job: i === 0 ? 'array' : 'farm' });
   }
   render();
@@ -1882,6 +2367,7 @@ $('btn-ui-char').addEventListener('click', () => {
       <div class="stats-panel">
         <div class="power-box"><div class="lbl">综合战力</div><div class="val">${stats.power}</div></div>
         <div class="stat-row"><span class="stat-label">境界</span><span class="stat-val" style="font-size:11px;">${realmName()}</span></div>
+        <div class="stat-row"><span class="stat-label">道途</span><span class="stat-val" style="font-size:12px;cursor:pointer;color:${(pathObj()?pathObj().color:'#3a5f50')};" onclick="openPathPanel()">${pathLabel()}　<span style="font-size:10px;color:#888;">▸修改</span></span></div>
         <div class="stat-row"><span class="stat-label">气血</span><span class="stat-val">${stats.hp}</span></div>
         <div class="stat-row"><span class="stat-label">攻击</span><span class="stat-val">${stats.atk}${totalAtkAdd>0?`<span class="stat-add">+${totalAtkAdd}</span>`:''}</span></div>
         <div class="stat-row"><span class="stat-label">防御</span><span class="stat-val">${stats.def}${totalDefAdd>0?`<span class="stat-add">+${totalDefAdd}</span>`:''}</span></div>
@@ -1890,10 +2376,12 @@ $('btn-ui-char').addEventListener('click', () => {
         <div class="stat-row"><span class="stat-label">寿元</span><span class="stat-val" style="font-size:12px;color:${((state.lifespan||80)-state.age)<=10?'#c0392b':'#333'};">${Math.floor(state.age)} / ${Math.floor(state.lifespan)} 岁</span></div>
         <div class="stat-row"><span class="stat-label">历法</span><span class="stat-val" style="font-size:12px;">第 ${state.calYear||1} 年 · 第 ${state.calMonth||1} 月</span></div>
         ${state.rebirth>0?`<div class="stat-row"><span class="stat-label">轮回</span><span class="stat-val" style="font-size:12px;color:#b8860b;">第 ${state.rebirth} 世 · 修炼+${state.rebirth*10}%</span></div>`:''}
+        <div class="stat-row"><span class="stat-label">轮回点</span><span class="stat-val" style="font-size:12px;color:#7a4bd1;cursor:pointer;" onclick="openTalent()">${state.revivalPts||0}　<span style="font-size:10px;color:#888;">▸转世天赋</span></span></div>
       </div>
     </div>
     <div style="text-align:center; margin-top:12px;">
       <button class="action-btn" onclick="openSalvage()">分解装备（换强化石）</button>
+      <button class="action-btn" style="background:#7a4bd1;margin-top:8px;" onclick="openTalent()">转世天赋树（轮回点 <b>${state.revivalPts||0}</b>）</button>
     </div>
     <div style="text-align:center; font-size:10px; color:#aaa; margin-top:10px;">点击左侧槽位可强化 / 卸下装备　·　强化石：<b style="color:#b8860b">${state.stones}</b></div>
   `;
@@ -1939,7 +2427,7 @@ window.setMainSkill = function(name){
 $('btn-ui-bag').addEventListener('click', () => {
   let html = `<div class="bag-grid">`;
   if (state.backpack.length === 0) {
-    html += `<p style="font-size:12px;color:#999; grid-column: span 4;">背包空空如也</p>`;
+    html += `<p style="font-size:12px;color:#999; grid-column: span 4;">装备背包空空如也</p>`;
   } else {
     state.backpack.forEach((item, idx) => {
       const info = bagItemInfo(item);
@@ -1947,8 +2435,54 @@ $('btn-ui-bag').addEventListener('click', () => {
     });
   }
   html += `</div>`;
-  showModal('物品背包', html, '关闭');
+  renderBagPills(html);
 });
+
+// 背包·丹药区：按数量列出所有持有丹药（数量>0），手动丹可直接服用
+function renderBagPills(equipHtml){
+  const owned = PILLS.filter(p => pillQty(p.id) > 0);
+  let html = `<p style="font-size:12px;color:#888;margin:14px 0 6px;border-top:1px dashed #ddd;padding-top:10px;">丹药（可服用 / 战斗中与突破自动消耗）</p>`;
+  if (owned.length === 0) {
+    html += `<p style="font-size:12px;color:#999;">暂无丹药，去洞府·炼丹房炼制。</p>`;
+  } else {
+    html += `<div class="skill-list">`;
+    owned.forEach(p => {
+      const c = pillCap(p.id);
+      const qtyTxt = c === Infinity ? `${pillQty(p.id)}` : `${pillQty(p.id)}/${c}`;
+      const isManual = p.use === 'manual';
+      const btn = isManual
+        ? `<button class="action-btn" style="width:auto;padding:4px 12px;background:#8a7040;" onclick="usePillFromBag('${p.id}')">服用</button>`
+        : `<span style="font-size:11px;color:#888;">${p.use==='battle'?'战斗自动':'突破/渡劫自动'}</span>`;
+      html += `<div class="skill-item" style="margin-bottom:8px;padding:8px;">
+        <div class="skill-name" style="font-size:13px;">${p.name} <span style="font-size:11px;color:#888;">【${p.cat}】×${qtyTxt}</span></div>
+        <div class="skill-desc" style="font-size:11px;">${p.desc}</div>
+        <div style="display:flex;justify-content:flex-end;margin-top:4px;">${btn}</div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  showModal('物品背包', equipHtml + html, '关闭');
+}
+// 背包里服用丹药 → 结算后刷新背包（不关面板）
+window.usePillFromBag = function(id){
+  const p = pillObj(id); if (!p) return;
+  if (!isBagSafeUse(p)) { toast('这种丹药需在突破/战斗中生效'); return; }
+  if (pillQty(id) <= 0) { toast('没有这种丹药'); return; }
+  if (p.effect.type === 'expGain') {
+    pillUse1(id);
+    const _qm = (pathObj() ? pathObj().qiMul : 1);
+    const g = Math.floor(((p.effect.fixed != null) ? p.effect.fixed : Math.floor(need() * (p.effect.ratio || 0.5))) * _qm);
+    state.exp += g; toast(`服下${p.name}，修为 +${fmtBig(g)}`);
+  } else if (p.effect.type === 'permAtkHp') {
+    pillUse1(id);
+    state.pillBonus = state.pillBonus || { atk: 0, hp: 0 };
+    state.pillBonus.atk += p.effect.atk || 0; state.pillBonus.hp += p.effect.hp || 0;
+    toast(`服下${p.name}，永久 攻击+${p.effect.atk} 气血+${p.effect.hp}！`);
+  } else { toast('这种丹药需在突破/战斗中生效'); return; }
+  render(); saveState();
+  setTimeout(() => { $('btn-ui-bag').click(); }, 60);   // 刷新背包，不关闭
+};
+function isBagSafeUse(p){ return p.effect.type === 'expGain' || p.effect.type === 'permAtkHp'; }
 
 // 背包物品类型判定：装备 / 功法残页 / 其它
 function bagItemInfo(item){
@@ -2027,6 +2561,9 @@ const MAPS = {
       'deep':    { x: 5, y: 3, name: '🌫️ 后山深处', explored: false, items: ['山魈'] },
       'arena':   { x: 1, y: 2, name: '⚔️ 演武场', explored: false, items: ['妖化狂狼'] },
       'back':    { x: 3, y: 2, name: '🌿 后山', explored: false, type: 'herb', items: [] },
+      'encounter': { x: 4, y: 3, name: '❓ 神秘洞窟', explored: false, type: 'event', items: [] },
+      'chest':   { x: 5, y: 2, name: '🎁 藏宝阁', explored: false, type: 'chest', items: [] },
+      'secret':  { x: 5, y: 1, name: '🔒 隐藏密室', explored: false, type: 'secret', items: [], locked: true },
     },
     edges: [
       ['gate','path'], ['path','square'],
@@ -2034,7 +2571,9 @@ const MAPS = {
       ['yard','beast'], ['beast','garden'],
       ['yard','book'], ['beast','hall'], ['garden','deep'],
       ['book','hall'], ['hall','deep'],
-      ['book','arena'], ['hall','back'], ['arena','back']
+      ['book','arena'], ['hall','back'], ['arena','back'],
+      ['hall','encounter'], ['encounter','deep'], ['deep','chest'],
+      ['chest','secret']
     ]
   },
   'heifeng': {
@@ -2044,16 +2583,19 @@ const MAPS = {
       'path':     { x: 3, y: 4, name: '🪵 寨道', explored: false, items: ['黑风喽啰'] },
       'tower':    { x: 1, y: 4, name: '🗼 瞭望塔', explored: false, items: ['黑风喽啰'] },
       'yard':     { x: 5, y: 4, name: '⚔️ 演武场', explored: false, items: ['黑风悍匪'] },
-      'cage':     { x: 1, y: 3, name: '🕳️ 牢房', explored: false, items: [] },
+      'cage':     { x: 1, y: 3, name: '🕳️ 牢房', explored: false, type: 'chest', items: [] },
       'hall':     { x: 3, y: 3, name: '🏴 聚义厅', explored: false, items: ['黑风寨主'] },
       'store':    { x: 5, y: 3, name: '📦 库房', explored: false, type: 'herb', items: [] },
       'back':     { x: 2, y: 2, name: '🏕️ 后寨', explored: false, items: ['黑风悍匪'] },
       'peak':     { x: 4, y: 2, name: '⛰️ 寨顶', explored: false, type: 'herb', items: ['黑风喽啰'] },
+      'encounter':{ x: 1, y: 2, name: '❓ 古洞', explored: false, type: 'event', items: [] },
+      'secret':   { x: 5, y: 2, name: '🔒 隐藏密室', explored: false, type: 'secret', items: [], locked: true },
     },
     edges: [
       ['entrance','path'], ['path','tower'], ['path','yard'],
       ['tower','cage'], ['path','hall'], ['yard','store'],
-      ['cage','back'], ['hall','back'], ['hall','peak'], ['store','peak'], ['back','peak']
+      ['cage','back'], ['hall','back'], ['hall','peak'], ['store','peak'], ['back','peak'],
+      ['tower','encounter'], ['peak','secret']
     ]
   },
   'luoxia': {
@@ -2065,14 +2607,128 @@ const MAPS = {
       'camp':     { x: 5, y: 4, name: '⛺ 邪修营地', explored: false, items: ['邪修喽啰'] },
       'grove':    { x: 1, y: 3, name: '🌲 枯木林', explored: false, items: ['毒蜘蛛'] },
       'altar':    { x: 3, y: 3, name: '🩸 血祭坛', explored: false, items: ['谷主·血手人屠'] },
-      'cave':     { x: 5, y: 3, name: '🦴 尸洞', explored: false, items: ['邪修喽啰'] },
+      'cave':     { x: 5, y: 3, name: '🦴 尸洞', explored: false, type: 'chest', items: [] },
       'field':    { x: 2, y: 2, name: '🌫️ 毒瘴原', explored: false, type: 'herb', items: [] },
       'summit':   { x: 4, y: 2, name: '🏔️ 谷顶', explored: false, type: 'herb', items: ['邪修喽啰'] },
+      'encounter':{ x: 5, y: 2, name: '❓ 幽潭', explored: false, type: 'event', items: [] },
+      'secret':   { x: 3, y: 1, name: '🔒 隐藏密室', explored: false, type: 'secret', items: [], locked: true },
     },
     edges: [
       ['entrance','stream'], ['stream','forest'], ['stream','camp'],
       ['forest','grove'], ['stream','altar'], ['camp','cave'],
-      ['grove','field'], ['altar','field'], ['altar','summit'], ['cave','summit'], ['field','summit']
+      ['grove','field'], ['altar','field'], ['altar','summit'], ['cave','summit'], ['field','summit'],
+      ['cave','encounter'], ['altar','secret']
+    ]
+  },
+  'battlefield': {
+    title: '正魔战场', startNode: 'gate', faction: true,
+    rooms: {
+      'gate':    { x: 3, y: 5, name: '🏕️ 阵营大营', explored: true, items: [] },
+      'outpost': { x: 3, y: 4, name: '⚔️ 前哨', explored: false, items: ['faction_normal'] },
+      'flank_l': { x: 1, y: 4, name: '🌑 左翼', explored: false, items: ['faction_normal'] },
+      'flank_r': { x: 5, y: 4, name: '🌒 右翼', explored: false, items: ['faction_normal'] },
+      'mid':     { x: 3, y: 3, name: '🔺 中央战场', explored: false, items: ['faction_elite'] },
+      'ruins':   { x: 1, y: 3, name: '🏚️ 残垣', explored: false, type: 'herb', items: [] },
+      'pit':     { x: 5, y: 3, name: '🕳️ 万骨坑', explored: false, items: ['faction_elite'] },
+      'summit':  { x: 3, y: 2, name: '🚩 主战场', explored: false, items: ['faction_boss'] },
+    },
+    edges: [
+      ['gate','outpost'], ['outpost','flank_l'], ['outpost','flank_r'], ['outpost','mid'],
+      ['flank_l','ruins'], ['flank_r','pit'], ['mid','ruins'], ['mid','pit'], ['mid','summit'],
+      ['ruins','summit'], ['pit','summit']
+    ]
+  },
+  'xianmeng': {
+    title: '仙盟秘境', startNode: 'gate', faction: true, domain: 'zheng',
+    rooms: {
+      'gate':    { x: 3, y: 5, name: '🚪 秘境入口', explored: true, items: [] },
+      'yard':    { x: 3, y: 4, name: '🪷 莲花台', explored: false, items: ['domain_normal'] },
+      'left':    { x: 1, y: 4, name: '🗡️ 试剑台', explored: false, items: ['domain_normal'] },
+      'right':   { x: 5, y: 4, name: '📜 传功阁', explored: false, items: ['domain_normal'] },
+      'hall':    { x: 3, y: 3, name: '⛩️ 白玉殿', explored: false, items: ['domain_elite'] },
+      'pond':    { x: 1, y: 3, name: '💧 灵泉池', explored: false, type: 'herb', items: [] },
+      'treasure':{ x: 5, y: 3, name: '💎 藏珍阁', explored: false, type: 'chest', items: [] },
+      'throne':  { x: 3, y: 2, name: '👑 仙盟宝殿', explored: false, items: ['domain_boss'] },
+    },
+    edges: [
+      ['gate','yard'], ['yard','left'], ['yard','right'], ['yard','hall'],
+      ['left','pond'], ['right','treasure'], ['hall','pond'], ['hall','treasure'], ['hall','throne'],
+      ['pond','throne'], ['treasure','throne']
+    ]
+  },
+  'xuemo': {
+    title: '血魔渊', startNode: 'gate', faction: true, domain: 'xie',
+    rooms: {
+      'gate':    { x: 3, y: 5, name: '🩸 渊口', explored: true, items: [] },
+      'bone':    { x: 3, y: 4, name: '🦴 白骨道', explored: false, items: ['domain_normal'] },
+      'left':    { x: 1, y: 4, name: '🔥 血池', explored: false, items: ['domain_normal'] },
+      'right':   { x: 5, y: 4, name: '🗡️ 刑台', explored: false, items: ['domain_normal'] },
+      'core':    { x: 3, y: 3, name: '💀 血魔殿', explored: false, items: ['domain_elite'] },
+      'altar':   { x: 1, y: 3, name: '🔮 祭坛', explored: false, type: 'herb', items: [] },
+      'vault':   { x: 5, y: 3, name: '💰 血库', explored: false, type: 'chest', items: [] },
+      'throne':  { x: 3, y: 2, name: '🐲 魔君座', explored: false, items: ['domain_boss'] },
+    },
+    edges: [
+      ['gate','bone'], ['bone','left'], ['bone','right'], ['bone','core'],
+      ['left','altar'], ['right','vault'], ['core','altar'], ['core','vault'], ['core','throne'],
+      ['altar','throne'], ['vault','throne']
+    ]
+  },
+  'jindan': {
+    title: '金丹秘境', startNode: 'gate',
+    rooms: {
+      'gate':    { x: 3, y: 5, name: '🚪 秘境入口', explored: true, items: [] },
+      'corridor':{ x: 3, y: 4, name: '🪨 古栈道', explored: false, items: ['金甲尸傀'] },
+      'left':    { x: 1, y: 4, name: '⛰️ 石林', explored: false, items: ['秘境石灵'] },
+      'right':   { x: 5, y: 4, name: '🌫️ 瘴雾径', explored: false, items: ['金甲尸傀'] },
+      'hall':    { x: 3, y: 3, name: '🏯 丹阁', explored: false, items: ['金丹魔修'] },
+      'pool':    { x: 1, y: 3, name: '💧 灵液池', explored: false, type: 'herb', items: [] },
+      'cache':   { x: 5, y: 3, name: '💎 藏宝洞', explored: false, type: 'chest', items: [] },
+      'core':    { x: 3, y: 2, name: '🔮 秘阵中枢', explored: false, items: ['血煞护法'] },
+      'summit':  { x: 3, y: 1, name: '☯️ 玄机殿', explored: false, items: ['混沌·玄机老祖'] },
+    },
+    edges: [
+      ['gate','corridor'], ['corridor','left'], ['corridor','right'], ['corridor','hall'],
+      ['left','pool'], ['right','cache'], ['hall','pool'], ['hall','cache'], ['hall','core'],
+      ['pool','summit'], ['cache','summit'], ['core','summit']
+    ]
+  },
+  'wanyao': {
+    title: '万妖山脉', startNode: 'gate',
+    rooms: {
+      'gate':    { x: 3, y: 5, name: '🏕️ 山脚营地', explored: true, items: [] },
+      'trail':   { x: 3, y: 4, name: '🌲 兽道', explored: false, items: ['噬血狼妖'] },
+      'left':    { x: 1, y: 4, name: '🪨 乱石谷', explored: false, items: ['铁背熊妖'] },
+      'right':   { x: 5, y: 4, name: '🌸 妖狐涧', explored: false, items: ['噬血狼妖'] },
+      'mid':     { x: 3, y: 3, name: '⚔️ 万兽原', explored: false, items: ['魅惑狐妖'] },
+      'pond':    { x: 1, y: 3, name: '💧 灵泉', explored: false, type: 'herb', items: [] },
+      'den':     { x: 5, y: 3, name: '🦴 妖巢', explored: false, type: 'chest', items: [] },
+      'peak':    { x: 3, y: 2, name: '🏔️ 妖王峰', explored: false, items: ['九尾妖狐'] },
+      'throne':  { x: 3, y: 1, name: '🐲 万妖殿', explored: false, items: ['万妖之王'] },
+    },
+    edges: [
+      ['gate','trail'], ['trail','left'], ['trail','right'], ['trail','mid'],
+      ['left','pond'], ['right','den'], ['mid','pond'], ['mid','den'], ['mid','peak'],
+      ['pond','throne'], ['den','throne'], ['peak','throne']
+    ]
+  },
+  'dongtian': {
+    title: '元婴洞天', startNode: 'gate',
+    rooms: {
+      'gate':    { x: 3, y: 5, name: '🌀 洞天口', explored: true, items: [] },
+      'pass':    { x: 3, y: 4, name: '⛩️ 云阶', explored: false, items: ['洞天傀儡'] },
+      'left':    { x: 1, y: 4, name: '⚙️ 剑冢', explored: false, items: ['庚金剑灵'] },
+      'right':   { x: 5, y: 4, name: '☁️ 云海', explored: false, items: ['洞天傀儡'] },
+      'hall':    { x: 3, y: 3, name: '🏯 太虚殿', explored: false, items: ['太虚道人'] },
+      'spring':  { x: 1, y: 3, name: '💧 玉髓泉', explored: false, type: 'herb', items: [] },
+      'vault':   { x: 5, y: 3, name: '💎 洞天宝库', explored: false, type: 'chest', items: [] },
+      'core':    { x: 3, y: 2, name: '☯️ 混沌阵心', explored: false, items: ['混沌魔神'] },
+      'throne':  { x: 3, y: 1, name: '🌌 太初道场', explored: false, items: ['天道·太初仙尊'] },
+    },
+    edges: [
+      ['gate','pass'], ['pass','left'], ['pass','right'], ['pass','hall'],
+      ['left','spring'], ['right','vault'], ['hall','spring'], ['hall','vault'], ['hall','core'],
+      ['spring','throne'], ['vault','throne'], ['core','throne']
     ]
   }
 };
@@ -2084,19 +2740,28 @@ let herbCooldown = 0;
 let isSweeping = false;   // 一键挂机刷图
 let lastRoom = null;      // 上一个房间（撤退退回用）
 const CELL_W = 55, CELL_H = 45;
-const MAP_ORDER = ['qingfeng', 'heifeng', 'luoxia'];
+const MAP_ORDER = ['qingfeng', 'heifeng', 'luoxia', 'battlefield', 'xianmeng', 'xuemo', 'jindan', 'wanyao', 'dongtian'];
 // 每图头目（击败=通关）
-const MAP_BOSS = { 'qingfeng': '被夺舍的掌门', 'heifeng': '黑风寨主', 'luoxia': '谷主·血手人屠' };
-// 解锁：黑风寨需 通关清风山 or 炼气五层；落霞谷需 通关黑风寨 or 筑基一层（二选一即可，不卡关）
+const MAP_BOSS = { 'qingfeng': '被夺舍的掌门', 'heifeng': '黑风寨主', 'luoxia': '谷主·血手人屠', 'battlefield': 'faction_boss', 'xianmeng': 'domain_boss', 'xuemo': 'domain_boss', 'jindan': '混沌·玄机老祖', 'wanyao': '万妖之王', 'dongtian': '天道·太初仙尊' };
+// 解锁：黑风寨需 通关清风山 or 炼气五层；落霞谷需 通关黑风寨 or 筑基一层（二选一即可，不卡关）；战场需 筑基一层；仙盟秘境/血魔渊 各为专属
 const MAP_UNLOCK = {
   'heifeng': { lv: 5, prev: 'qingfeng', hint: '炼气五层 或 通关清风山' },
-  'luoxia':  { lv: 10, prev: 'heifeng', hint: '筑基一层 或 通关黑风寨' }
+  'luoxia':  { lv: 10, prev: 'heifeng', hint: '筑基一层 或 通关黑风寨' },
+  'battlefield': { lv: 10, prev: null, hint: '筑基一层' },
+  'xianmeng': { lv: 12, prev: null, hint: '正修 · 筑基一层' },
+  'xuemo':    { lv: 12, prev: null, hint: '邪修 · 筑基一层' },
+  'jindan':   { lv: 19, prev: 'luoxia', hint: '金丹一层 或 通关落霞谷' },
+  'wanyao':   { lv: 28, prev: 'jindan', hint: '元婴一层 或 通关金丹秘境' },
+  'dongtian': { lv: 37, prev: 'wanyao', hint: '出窍一层 或 通关万妖山脉' }
 };
 function mapCleared(mk){ return !!(state.mapCleared && state.mapCleared[mk]); }
 function mapUnlocked(mk){
   if (mk === 'qingfeng') return true;
+  if (mk === 'xianmeng') return state.path === 'zheng' && state.level >= 12;   // 正修专属
+  if (mk === 'xuemo') return state.path === 'xie' && state.level >= 12;         // 邪修专属
   const u = MAP_UNLOCK[mk]; if (!u) return true;
-  return state.level >= u.lv || mapCleared(u.prev);
+  if (u.prev) return state.level >= u.lv || mapCleared(u.prev);
+  return state.level >= u.lv;
 }
 // 标记通关（击败头目时调用）
 function clearMap(mk){
@@ -2118,10 +2783,107 @@ const MONS = {
   '黑风寨主':     { tier: 'boss',   hp: 1600, exp: 1000, stone: 800, drop: '山寨宝物', respawn: 45000 },
   '毒蜘蛛':       { tier: 'normal', hp: 1400, exp: 900,  stone: 400, drop: '毒囊',     respawn: 12000 },
   '邪修喽啰':     { tier: 'elite',  hp: 2300, exp: 1600, stone: 800, drop: '',         respawn: 20000 },
-  '谷主·血手人屠': { tier: 'boss',  hp: 6000, exp: 6000, stone: 4000, drop: '落霞令',  respawn: 60000 }
+  '谷主·血手人屠': { tier: 'boss',  hp: 6000, exp: 6000, stone: 4000, drop: '落霞令',  respawn: 60000 },
+  // —— 金丹秘境（筑基后期～金丹，三阶段：金甲尸傀→金丹魔修→混沌·玄机老祖）——
+  '金甲尸傀':     { tier: 'normal', hp: 9000,  exp: 3200, stone: 900, drop: '灵韵', respawn: 12000 },
+  '秘境石灵':     { tier: 'elite',  hp: 16000, exp: 6000, stone: 1600, drop: '灵韵', respawn: 20000 },
+  '金丹魔修':     { tier: 'normal', hp: 26000, exp: 9000, stone: 2000, drop: '',     respawn: 12000 },
+  '血煞护法':     { tier: 'elite',  hp: 45000, exp: 18000, stone: 4200, drop: '灵韵', respawn: 22000 },
+  '混沌·玄机老祖': { tier: 'boss',   hp: 90000, exp: 42000, stone: 12000, drop: '玄机令', respawn: 60000 },
+  // —— 万妖山脉（金丹～元婴，三阶段）——
+  '噬血狼妖':     { tier: 'normal', hp: 70000, exp: 26000, stone: 3000, drop: '', respawn: 12000 },
+  '铁背熊妖':     { tier: 'elite',  hp: 150000, exp: 52000, stone: 7000, drop: '妖王内丹', respawn: 20000 },
+  '魅惑狐妖':     { tier: 'normal', hp: 260000, exp: 90000, stone: 9000, drop: '', respawn: 12000 },
+  '九尾妖狐':     { tier: 'elite',  hp: 520000, exp: 180000, stone: 20000, drop: '妖王内丹', respawn: 22000 },
+  '万妖之王':     { tier: 'boss',   hp: 1100000, exp: 420000, stone: 60000, drop: '万妖令', respawn: 60000 },
+  // —— 元婴洞天（元婴～出窍，三阶段）——
+  '洞天傀儡':     { tier: 'normal', hp: 900000, exp: 320000, stone: 30000, drop: '', respawn: 12000 },
+  '庚金剑灵':     { tier: 'elite',  hp: 1900000, exp: 620000, stone: 65000, drop: '洞天灵髓', respawn: 20000 },
+  '太虚道人':     { tier: 'normal', hp: 3200000, exp: 1100000, stone: 90000, drop: '', respawn: 12000 },
+  '混沌魔神':     { tier: 'elite',  hp: 6200000, exp: 2200000, stone: 190000, drop: '洞天灵髓', respawn: 22000 },
+  '天道·太初仙尊': { tier: 'boss',   hp: 14000000, exp: 5200000, stone: 500000, drop: '天道令', respawn: 60000 },
+  // —— 正魔战场（阵营随道途：正修打魔修、邪修打正道；散修打中立野怪）——
+  'faction_normal': { tier: 'normal', hp: 1800, exp: 1200, stone: 600, drop: '', respawn: 14000 },
+  'faction_elite':  { tier: 'elite',  hp: 4200, exp: 2600, stone: 1400, drop: '', respawn: 22000 },
+  'faction_boss':   { tier: 'boss',   hp: 10000, exp: 8000, stone: 5000, drop: '战功令', respawn: 60000 },
+  // —— 势力专属秘境（仙盟秘境=正修专属/血魔渊=邪修专属；守卫另有加成）——
+  'domain_normal': { tier: 'normal', hp: 2200, exp: 1600, stone: 800, drop: '', respawn: 14000 },
+  'domain_elite':  { tier: 'elite',  hp: 5200, exp: 3400, stone: 1800, drop: '', respawn: 22000 },
+  'domain_boss':   { tier: 'boss',   hp: 13000, exp: 10000, stone: 6000, drop: '秘境至宝', respawn: 60000 }
 };
 const RESPAWN_MONSTERS = {};
 Object.keys(MONS).forEach(k => { RESPAWN_MONSTERS[k] = MONS[k].respawn; });
+
+/* ================= C1：正魔势力对抗（战场敌人名 / 阵营声望 / 阶位 / 商店） ================= */
+// 战场敌人显示名：依玩家道途决定"对面"是谁
+function factionEnemyName(baseId){
+  const p = state.path ? state.path : null;
+  if (p === 'zheng') {   // 正修 → 打魔道
+    return baseId === 'faction_boss' ? '魔君' : (baseId === 'faction_elite' ? '魔道长老' : '魔修喽啰');
+  } else if (p === 'xie') {   // 邪修 → 打正道
+    return baseId === 'faction_boss' ? '仙盟盟主' : (baseId === 'faction_elite' ? '护道长老' : '巡天使者');
+  }
+  return baseId === 'faction_boss' ? '战场魔王' : (baseId === 'faction_elite' ? '暴走修士' : '流浪散修');   // 散修 → 中立野怪
+}
+function isFactionId(id){ return MONS[id] && /^faction_/.test(id); }
+// 战场敌人按当前境界缩放（让新图长期可用）
+function factionMonHpBase(m){ return Math.round(m.hp * (1 + Math.max(0, (state.level || 1) - 10) * 0.35)); }
+// 阵营声望：正修累积正道声望，邪修累积魔道声望，散修不给
+function addFactionRep(amount){
+  if (state.path === 'zheng') state.zhengRep = (state.zhengRep || 0) + amount;
+  else if (state.path === 'xie') state.moRep = (state.moRep || 0) + amount;
+}
+function myFactionRep(){ return state.path === 'zheng' ? (state.zhengRep || 0) : (state.path === 'xie' ? (state.moRep || 0) : 0); }
+function myFactionName(){ return state.path === 'zheng' ? '正道' : (state.path === 'xie' ? '魔道' : '散修'); }
+// 阶位：散修→执事→堂主→宗主（逐级给修炼/攻击加成）
+const FACTION_RANKS = [
+  { name: '散修',   rep: 0,    cultMul: 0,     atkMul: 0 },
+  { name: '执事',   rep: 300,  cultMul: 0.05,  atkMul: 0.03 },
+  { name: '堂主',   rep: 1000, cultMul: 0.12,  atkMul: 0.08 },
+  { name: '宗主',   rep: 3000, cultMul: 0.25,  atkMul: 0.15 }
+];
+function factionRankIdx(){ const r = myFactionRep(); let idx = 0; for (let i = 0; i < FACTION_RANKS.length; i++) { if (r >= FACTION_RANKS[i].rep) idx = i; } return idx; }
+function factionRank(){ return FACTION_RANKS[factionRankIdx()]; }
+function factionRateBonus(){ return (state.path === 'zheng' || state.path === 'xie') ? factionRank().cultMul : 0; }
+function factionAtkMul(){ return (state.path === 'zheng' || state.path === 'xie') ? factionRank().atkMul : 0; }
+
+/* ================= C2：势力专属秘境 + 敌境追杀 ================= */
+// 专属图敌人名（仙盟秘境=正道守卫、血魔渊=魔道守卫）
+function domainEnemyName(mk, baseId){
+  const b = baseId === 'domain_boss' ? 'boss' : (baseId === 'domain_elite' ? 'elite' : 'normal');
+  if (mk === 'xianmeng') return b==='boss' ? '仙盟盟主' : (b==='elite' ? '护法长老' : '仙盟弟子');
+  if (mk === 'xuemo')    return b==='boss' ? '血魔老祖' : (b==='elite' ? '血煞堂主' : '血奴');
+  return baseId;
+}
+function isDomainId(id){ return MONS[id] && /^domain_/.test(id); }
+function isFactionZone(){ const md = MAPS[currentMap]; return !!(md && md.faction); }
+// 势力区敌人统一缩放（战场/秘境都用）
+function enemyScaledHp(m){ return Math.round(m.hp * (1 + Math.max(0, (state.level || 1) - 10) * 0.35)); }
+function domainMul(mk){ return mk === 'xianmeng' ? 1.15 : (mk === 'xuemo' ? 1.2 : 1); }
+function inOwnDomain(){ const md = MAPS[currentMap]; return !!(md && md.domain && state.path === md.domain); }
+// 敌境压制：闯对方秘境，玩家属性被压，敌人更强
+function intrusionAtkMul(){ const md = MAPS[currentMap]; if (inOwnDomain()) return 1; if (md && md.domain) return 0.6; return 1; }
+function intrusionEnemyMul(){ const md = MAPS[currentMap]; if (inOwnDomain()) return 1; if (md && md.domain) return 1.5; return 1; }
+function isIntrusion(){ const md = MAPS[currentMap]; return !!(md && md.domain && !inOwnDomain()); }
+// 敌境追杀：闯对方地盘且停留时，定期引来强敌
+const HUNT_PERIOD = 90;
+function tryHostileHunt(){
+  if (!isIntrusion()) { state.hostileAcc = 0; return; }
+  const modalOpen = $('globalModal') && $('globalModal').classList.contains('active');
+  const combatOn = (typeof combatScreen !== 'undefined') && combatScreen.classList.contains('active');
+  if (modalOpen || combatOn || (typeof inCombat !== 'undefined' && inCombat)) return;
+  state.hostileAcc = (state.hostileAcc || 0) + 1;
+  if (state.hostileAcc >= HUNT_PERIOD) {
+    state.hostileAcc = 0;
+    toast('你闯入敌境，被察觉了！强敌追来……');
+    setTimeout(() => {
+      currentCombatEvent = { name:'追杀者', drop:null, tier:'boss', rare:false, isHunt:true, isFaction:false };
+      const st = getStats();
+      const hp = Math.round(st.hp * 2.0 + (state.level||1) * 40);
+      startCombat({ enemyName:'敌境追杀者', enemyHp: hp, rewardExp: Math.round((state.level||1)*60), rewardStone: Math.round((state.level||1)*30) });
+    }, 300);
+  }
+}
 
 $('btn-patrol').addEventListener('click', () => {
   isPatrolling = !isPatrolling;
@@ -2149,8 +2911,12 @@ function patrolStep() {
   });
 
   if (neighbors.length > 0) {
-    let target = neighbors[Math.floor(Math.random() * neighbors.length)];
-    moveToRoom(target, true);
+    // 巡逻不进入未解锁的隐藏密室
+    neighbors = neighbors.filter(id => { const rm = mapData.rooms[id]; return !(rm && rm.type === 'secret' && rm.locked); });
+    if (neighbors.length > 0) {
+      let target = neighbors[Math.floor(Math.random() * neighbors.length)];
+      moveToRoom(target, true);
+    }
   }
   
   patrolTimer = setTimeout(patrolStep, 2500);
@@ -2209,6 +2975,9 @@ function handleLogClick(txt) {
 
 function renderMudMap() {
   const mapData = MAPS[currentMap];
+  // 兼容旧存档：本图已通关则隐藏密室直接显形
+  const _sr = mapData.rooms['secret'];
+  if (_sr && _sr.locked && mapCleared(currentMap)) _sr.locked = false;
   $('mapTitle').textContent = mapData.title;
   updateQuestText();
 
@@ -2224,6 +2993,7 @@ function renderMudMap() {
   for (const [id, room] of Object.entries(mapData.rooms)) {
     const isAdj = adjacentRooms.has(id);
     if (id !== playerPos && !room.explored && !isAdj) continue;
+    if (room.type === 'secret' && room.locked) continue;   // 隐藏密室未解锁：不显示
 
     const div = document.createElement('div'); div.className = 'mud-room';
     div.style.position = 'absolute'; div.style.transform = 'translate(-50%,-50%)';   // 供妖角标定位（原 .mud-room 已 absolute，这里显式确保）
@@ -2246,6 +3016,7 @@ function renderMudMap() {
       div.appendChild(badge);
     }
     if (isAdj && id !== playerPos) div.addEventListener('click', () => {
+      if (room.type === 'secret' && room.locked) { toast('此处阴暗无光，似有密室隐匿，唯除灭本图头目方能显形'); return; }
       if (isPatrolling) { $('btn-patrol').click(); }
       moveToRoom(id);
     });
@@ -2254,6 +3025,7 @@ function renderMudMap() {
 
   mapData.edges.forEach(edge => {
     const r1 = mapData.rooms[edge[0]], r2 = mapData.rooms[edge[1]];
+    if ((r1 && r1.type === 'secret' && r1.locked) || (r2 && r2.type === 'secret' && r2.locked)) return;   // 隐藏密室未解锁：不画连线
     const show1 = r1.explored || adjacentRooms.has(edge[0]) || edge[0] === playerPos;
     const show2 = r2.explored || adjacentRooms.has(edge[1]) || edge[1] === playerPos;
     if (!show1 && !show2) return;
@@ -2278,6 +3050,13 @@ function moveToRoom(targetId, isAuto = false) {
       return;
     }
     lastRoom = playerPos;   // 记录上一个房间，供撤退退回
+  }
+  // 隐藏密室未解锁：进不去（防御性拦截）
+  const _tRoom = mapData.rooms[targetId];
+  if (_tRoom && _tRoom.type === 'secret' && _tRoom.locked) {
+    if (!isAuto) toast('此处阴暗无光，似有密室隐匿，唯除灭本图头目方能显形');
+    logMud('你摸索石壁，却找不到入口——此密室尚未显形。', isAuto);
+    return;
   }
   playerPos = targetId; const room = mapData.rooms[targetId];
   
@@ -2334,12 +3113,102 @@ function moveToRoom(targetId, isAuto = false) {
        handleInteract('采集灵草');
      }
   }
+  // 奇遇房 / 宝箱房：首次进入且未开过则触发
+  else if (room.type === 'event' && !room.cleared) {
+     logMud(`你踏入【${room.name}】……`, isAuto);
+     const txt = triggerEvent(room);
+     logMud(txt, isAuto);
+     if (!isAuto) toast(txt);
+     saveState();
+  }
+  else if (room.type === 'chest' && !room.cleared) {
+     logMud(`你发现了【${room.name}】！`, isAuto);
+     const txt = openChest(room);
+     logMud(txt, isAuto);
+     if (!isAuto) toast(txt);
+     saveState();
+  }
+  else if (room.type === 'secret' && !room.cleared) {
+     logMud(`你踏入【${room.name}】……尘封已久的密室豁然洞开！`, isAuto);
+     const txt = openSecret(room);
+     logMud(txt, isAuto);
+     if (!isAuto) toast('获得密室宝藏！');
+     saveState();
+  }
 }
 
 // 房间是否已无怪（首次进入若带怪，打之前视为“有怪挡路”）
 function roomClearedOfMonsters(room){
   if (!room || !room.items) return true;
   return !room.items.some(i => MONS[i]);
+}
+
+/* ================= 历练四期：奇遇房 / 宝箱房 / 稀有精英 ================= */
+// 灵石基准（按境界等级），供奇遇/宝箱产出用
+function stageGold(lv){ lv = lv || state.level || 1; return Math.floor(30 * Math.pow(1.35, lv - 1)); }
+// 触发奇遇（进入 event 类型房间时调用）
+function triggerEvent(room){
+  const t = Math.random();
+  let txt;
+  if (t < 0.3) {                       // 得材料
+    const pool = ['lingzhi','xuantie','lingjing','yaodan','qiannian','dujiehua'];
+    const id = pool[Math.floor(Math.random()*pool.length)];
+    const n = 1 + Math.floor(Math.random()*3);
+    matAdd(id, n); txt = `你在洞中拾得【${matName(id)}】×${n}。`;
+  } else if (t < 0.55) {               // 得灵石
+    const g = Math.floor(stageGold(state.stage || 1) * (3 + Math.random()*4));
+    state.stone += g; txt = `你发现一处灵石矿脉，灵石 +${fmtBig(g)}。`;
+  } else if (t < 0.75) {               // 得修为
+    const e = Math.floor(need() * 0.3);
+    state.exp += e; txt = `你偶遇前辈指点，修为 +${fmtBig(e)}。`;
+  } else if (t < 0.9) {                // 陷阱扣血
+    const dmg = Math.floor(getStats().hp * 0.15);
+    txt = `你触动了禁制，气血受损（-${dmg}，无大碍）。`;
+  } else {                             // 领悟功法残页
+    const rec = ['烈火咒', '五雷正法'].filter(n=>!state.skills.find(s=>s.name===n));
+    if (rec.length) { const n = rec[0]; state.skills.push({name:n, desc:(SKILL_DB[n]||{}).desc||''}); txt = `你参悟石壁，领悟了【${n}】！`; }
+    else { const g = Math.floor(stageGold(state.stage||1)*5); state.stone += g; txt = `石壁功法你已通晓，改得灵石 +${fmtBig(g)}。`; }
+  }
+  room.cleared = true;   // 一次性
+  return txt;
+}
+// 开启宝箱
+function openChest(room){
+  const g = Math.floor(stageGold(state.stage || 1) * (8 + Math.random()*8));
+  state.stone += g;
+  const pool = ['xuantie','lingjing','yaodan','qiannian'];
+  const id = pool[Math.floor(Math.random()*pool.length)];
+  const n = 2 + Math.floor(Math.random()*3);
+  matAdd(id, n);
+  room.cleared = true;
+  return `你打开宝箱：灵石 +${fmtBig(g)}，${matName(id)}×${n}！`;
+}
+
+// 隐藏密室（击败本图头目、通关后显形）：一次性丰厚奖励
+function openSecret(room){
+  const g = Math.floor(stageGold(state.stage || 1) * (20 + Math.random()*15));
+  const e = Math.floor(need() * 0.8);
+  state.stone += g; state.exp += e;
+  let lines = [`灵石 +${fmtBig(g)}`, `修为 +${fmtBig(e)}`];
+  // 破境丹：仅当不是最高境界时给
+  if (state.level < MAX_LEVEL) { state.pills = (state.pills||0) + 1; lines.push('破境丹 ×1'); }
+  // 珍稀材料
+  const pool = ['qiannian','dujiehua','lingjing','yaodan'];
+  const id = pool[Math.floor(Math.random()*pool.length)];
+  const n = 3 + Math.floor(Math.random()*3);
+  matAdd(id, n); lines.push(`${matName(id)} ×${n}`);
+  // 未学功法：有则领悟一门，否则补灵石
+  const learn = Object.keys(SKILL_DB).filter(nm => !(state.skills||[]).some(s => s.name === nm));
+  if (learn.length) {
+    const nm = learn[Math.floor(Math.random()*learn.length)];
+    state.skills.push({ name: nm, desc: (SKILL_DB[nm]||{}).desc||'' });
+    lines.push(`参悟秘境石壁，领悟功法【${nm}】`);
+  } else {
+    const extra = Math.floor(stageGold(state.stage || 1) * 10);
+    state.stone += extra; lines.push(`秘境功法已成所学，另得灵石 +${fmtBig(extra)}`);
+  }
+  room.cleared = true;
+  return '你开启了【' + room.name + '】的密室宝藏：' + lines.join('，') + '！';
 }
 
 function updateItemsPanel() {
@@ -2414,9 +3283,22 @@ function handleInteract(item) {
   }
   else if (MONS[item]) {
     const m = MONS[item];
-    currentCombatEvent = { name: item, drop: m.drop, tier: m.tier };
+    const _isFac = isFactionId(item);       // 正魔战场：敌人按境界缩放、按道途改名
+    const _isDom = isDomainId(item);        // 势力专属秘境：按秘境改名、吃压制/加成
+    const _zone = _isFac || _isDom;
+    // 稀有精英：非头目怪有 12% 概率变异成“精英·”强化版（血/攻/奖励×2，掉落更好）
+    let rare = false;
+    if (m.tier !== 'boss' && Math.random() < 0.12) rare = true;
+    let baseHp = _zone ? enemyScaledHp(m) : m.hp;
+    if (_isDom) baseHp = Math.round(baseHp * domainMul(currentMap) * intrusionEnemyMul());
+    const hp = rare ? Math.round(baseHp * 2) : baseHp;
+    const exp = rare ? Math.round(m.exp * 2) : m.exp;
+    const stone = rare ? Math.round(m.stone * 2) : m.stone;
+    const dispBase = _isFac ? factionEnemyName(item) : (_isDom ? domainEnemyName(currentMap, item) : item);
+    const dispName = rare ? ('精英·' + dispBase) : dispBase;
+    currentCombatEvent = { name: item, drop: m.drop, tier: m.tier, rare: rare, isFaction: _isFac, isDomain: _isDom };
     if (item === '被夺舍的掌门' && state.questStep === 2) state.questStep = 3;
-    startCombat({ enemyName: item, enemyHp: m.hp, rewardExp: m.exp, rewardStone: m.stone });
+    startCombat({ enemyName: dispName, enemyHp: hp, rewardExp: exp, rewardStone: stone });
   } 
   else if (item === '离开清风山（未解锁）') { toast('你需要找到掌门，查明真相。'); }
 }
@@ -2446,41 +3328,100 @@ window.switchMap = function(){
   let html = '<p style="font-size:12px;color:#888;margin-bottom:8px;">切换历练地图（头目击败=通关；通关后该图可扫荡）</p>';
   MAP_ORDER.forEach(mk => {
     const q = MAPS[mk]; const unlocked = mapUnlocked(mk); const cur = (mk === currentMap);
-    const rec = mk === 'qingfeng' ? '炼气1-5层' : mk === 'heifeng' ? '炼气5-9层' : '炼气9层~筑基';
+    // 专属秘境只对对应道途显示
+    if (mk === 'xianmeng' && state.path !== 'zheng') return;
+    if (mk === 'xuemo' && state.path !== 'xie') return;
+    const _REC = { 'qingfeng':'炼气1-5层','heifeng':'炼气5-9层','luoxia':'炼气9层~筑基','battlefield':'筑基一层起','xianmeng':'正修·筑基起','xuemo':'邪修·筑基起','jindan':'筑基9层~金丹','wanyao':'金丹~元婴','dongtian':'元婴~出窍' };
+    const rec = _REC[mk] || '筑基一层起';
     const u = MAP_UNLOCK[mk];
     const cleared = mapCleared(mk);
-    const bossName = MAP_BOSS[mk];
+    const _fac = mk === 'battlefield';
+    const _dom = (mk === 'xianmeng' || mk === 'xuemo');
+    const bossName = _fac ? '阵营首脑' : (_dom ? '秘境镇守者' : MAP_BOSS[mk]);
+    const _facLine = _fac ? `<div class="skill-desc" style="color:#8b5a2b;">${state.path==='zheng'?'当前阵线：正修 vs 魔道':state.path==='xie'?'当前阵线：邪修 vs 正道':'散修中立（无阵营声望）'}${(state.path==='zheng'||state.path==='xie')?`　${myFactionName()}声望 ${myFactionRep()}（${factionRank().name}）`:''}</div>` : (_dom ? `<div class="skill-desc" style="color:#8b5a2b;">势力专属：守卫更强，击杀得大量${myFactionName()}声望</div>` : '');
     html += `<div class="skill-item" style="margin-bottom:8px;">
       <div class="skill-name">${q.title}${cur?'（当前）':''} ${cleared?'<span style="color:#b8860b;font-size:11px;">✔已通关</span>':''}</div>
       <div class="skill-desc">推荐境界：${rec}　·　头目：${bossName}</div>
+      ${_facLine}
       <div class="skill-desc">${cleared?'可扫荡':(unlocked?'通关后可扫荡':'未解锁（'+(u?u.hint:'')+'）')}</div>
       ${unlocked && !cur ? `<button class="action-btn" style="width:100%;margin-top:6px;" onclick="gotoMap('${mk}')">前往</button>` : ''}
     </div>`;
   });
+  if (state.path === 'zheng' || state.path === 'xie') {
+    html += `<div style="border-top:1px dashed #ddd;margin-top:6px;padding-top:10px;"><button class="action-btn" style="width:100%;background:#8b5a2b;" onclick="openFactionShop()">阵营声望商店（${myFactionName()}）</button></div>`;
+  }
   showModal('切换地图', html, '关闭');
 };
 window.gotoMap = function(mk){
   if (!mapUnlocked(mk)) { toast('该地图尚未解锁'); return; }
   currentMap = mk; playerPos = MAPS[mk].startNode;
+  state.hostileAcc = 0;
   MAPS[mk].rooms[playerPos].explored = true;
   if (isSweeping) { isSweeping = false; if (isPatrolling) $('btn-patrol').click(); $('btn-map-sweep').textContent='一键挂机刷图：关'; $('btn-map-sweep').classList.remove('active'); }
   $('globalModal').classList.remove('active');
   logMud(`你来到了【${MAPS[mk].title}】。`);
+  if (isIntrusion()) logMud("⚠ 你闯入了对方的势力范围，此地敌人更强、属性被压制，还会遭追杀！");
   renderMudMap();
+};
+
+// 阵营声望商店：用阵营声望换稀有资源
+window.openFactionShop = function(){
+  if (!(state.path === 'zheng' || state.path === 'xie')) { toast('需择正修或邪修才有阵营声望'); return; }
+  const rep = myFactionRep();
+  const FACTION_SHOP = [
+    { key:'mat',    name:'珍稀材料包', cost: 60,  desc:'千年灵芝×2 + 渡厄花×1 + 灵液×1' },
+    { key:'pill',   name:'突破丹箱',   cost: 200, desc:'破境丹×3 + 千年灵芝×3' },
+    { key:'tribu',  name:'渡劫丹',     cost: 120, desc:'渡劫丹×1（大境界突破失败护体）' },
+    { key:'equip',  name:'阵营灵装',   cost: 400, desc:'随机高品质装备×1（紫~金）' }
+  ];
+  let html = `<p style="font-size:13px;color:#8b5a2b;margin-bottom:4px;">${myFactionName()}声望：<b>${rep}</b>（阶位：${factionRank().name}）</p>
+    <p style="font-size:11px;color:#888;margin-bottom:8px;">在「正魔战场」击杀敌对阵营可获声望；阶位越高加成越多。</p><div class="skill-list">`;
+  FACTION_SHOP.forEach(it => {
+    const can = rep >= it.cost;
+    html += `<div class="skill-item" style="margin-bottom:8px;">
+      <div class="skill-name" style="font-size:13px;">${it.name} <span style="color:#b8860b;font-size:11px;">${it.cost} 声望</span></div>
+      <div class="skill-desc">${it.desc}</div>
+      <button class="action-btn" style="width:100%;margin-top:6px;" ${can?'':'disabled'} onclick="buyFaction('${it.key}',${it.cost})">兑换</button>
+    </div>`;
+  });
+  html += `</div>`;
+  showModal('阵营声望商店', html, '关闭');
+};
+window.buyFaction = function(key, cost){
+  if (myFactionRep() < cost) { toast('声望不足'); return; }
+  if (state.path === 'zheng') state.zhengRep -= cost; else state.moRep -= cost;
+  if (key === 'mat') { matAdd('qiannian',2); matAdd('dujiehua',1); matAdd('lingye',1); toast('获得珍稀材料包！'); }
+  else if (key === 'pill') { state.pills = (state.pills||0) + 3; matAdd('qiannian',3); toast('获得突破丹箱！'); }
+  else if (key === 'tribu') { pillAdd('tribulation',1); toast('获得渡劫丹×1'); }
+  else if (key === 'equip') {
+    const bases = [{ name:'紫金剑', type:'weapon', atk:35 },{ name:'百毒袍', type:'armor', def:25 },{ name:'踏风靴', type:'shoes', hp:150 },{ name:'毒龙坠', type:'necklace', atk:15 }];
+    const base = bases[Math.floor(Math.random()*bases.length)];
+    const d = makeEquip(base, currentMap==='battlefield'?'luoxia':currentMap, 2 + Math.floor(Math.random()*1));
+    state.backpack.push(d); toast(`获得阵营灵装：${d.name}（${EQ_Q[d.q].cn}）`);
+  }
+  render(); saveState();
+  setTimeout(() => { openFactionShop(); }, 70);
 };
 
 // 打怪掉材料：按地图出不同料（三线经营）+ 按档位必掉
 const MAP_MAT = {
   'qingfeng': { normal: 'shougu', elite: ['yaodan','shougu','lingzhi'] },
   'heifeng':  { normal: 'zhusha', elite: ['yaodan','xuantie','shougu'] },
-  'luoxia':   { normal: 'dunang', elite: ['yaodan','dujiehua','qiannian'] }
+  'luoxia':   { normal: 'dunang', elite: ['yaodan','dujiehua','qiannian'] },
+  'battlefield': { normal: 'shougu', elite: ['yaodan','dujiehua','qiannian','lingjing'] },
+  'xianmeng': { normal: 'lingzhi', elite: ['yaodan','qiannian','lingjing','dujiehua'] },
+  'xuemo':    { normal: 'shougu', elite: ['yaodan','dujiehua','qiannian','zhusha'] },
+  'jindan':   { normal: 'lingjing', elite: ['yaodan','qiannian','lingye','dujiehua'] },
+  'wanyao':   { normal: 'yaodan', elite: ['yaodan','qiannian','lingye','dujiehua'] },
+  'dongtian': { normal: 'lingye', elite: ['yaodan','qiannian','lingye','dujiehua'] }
 };
 function dropMaterials(name){
   const m = MONS[name]; if (!m) return;
   state.mats = state.mats || {};
   const cfg = MAP_MAT[currentMap] || MAP_MAT.qingfeng;
+  const _dropExtra = ((pathObj() && pathObj().dropMul) || 0) + ((typeof talentDropAdd==='function') ? talentDropAdd() : 0);   // 邪修 + 天机天赋：击杀掉落更多
   if (m.tier === 'normal') {
-    if (Math.random() < 0.8) matAdd(cfg.normal, 1);         // 普通怪：本图基础料
+    if (Math.random() < 0.8) { matAdd(cfg.normal, 1); if (_dropExtra > 0 && Math.random() < _dropExtra) matAdd(cfg.normal, 1); }
   } else {
     // 精英/头目：本图高级料中随机 1~2 种
     const pool = cfg.elite.slice();
@@ -2490,6 +3431,7 @@ function dropMaterials(name){
       matAdd(pool.splice(idx, 1)[0], 1);
     }
     matAdd('yaodan', 1); // 精英/头目固定给妖丹
+    if (_dropExtra > 0 && Math.random() < _dropExtra) { const ex = cfg.elite[Math.floor(Math.random()*cfg.elite.length)]; matAdd(ex, 1); }
   }
 }
 
@@ -2631,15 +3573,49 @@ function combatTick() {
 
     if (enemyState.hp <= 0) {
       enemyState.hp = 0; updateEnemyHpBar(); logCombat(`击败了 ${node.enemyName}！`);
+      // 心魔劫胜利：消业障，走专属结算
+      if (currentCombatEvent && currentCombatEvent.isDemon) {
+        inCombat = false;
+        if (typeof onInnerDemonWin === 'function') onInnerDemonWin();
+        render(); saveState();
+        setTimeout(() => { exitCombat(); showModal('心魔已除', '你战胜了心魔，业障尽消，道心更坚。', '确认'); }, 300);
+        return;
+      }
       state.exp += node.rewardExp; state.stone += node.rewardStone; render();
       inCombat = false;
+      // 敌境追杀者被击退：专属结算，清追杀计时
+      if (currentCombatEvent && currentCombatEvent.isHunt) {
+        state.hostileAcc = 0; render(); saveState();
+        setTimeout(() => { exitCombat(); showModal('击退追杀', '你击退了敌境追杀者，暂且脱身。', '确认'); }, 300);
+        return;
+      }
+      // 敌人基础 id（战场/秘境的显示名不在怪表，需用记录的基础 id 判定）
+      const _eid = (currentCombatEvent && currentCombatEvent.name && MONS[currentCombatEvent.name]) ? currentCombatEvent.name : node.enemyName;
       // 每日悬赏：击杀计数；击败精英/妖王额外计数
       addQuest('kill');
-      if (['被夺舍的掌门', '黑风寨主', '黑风寨悍匪', '妖化狂狼', '毒蜘蛛', '邪修喽啰', '谷主·血手人屠'].includes(node.enemyName) || (MONS[node.enemyName] && MONS[node.enemyName].tier === 'boss')) addQuest('boss');
+      if (['被夺舍的掌门', '黑风寨主', '黑风寨悍匪', '妖化狂狼', '毒蜘蛛', '邪修喽啰', '谷主·血手人屠'].includes(_eid) || (MONS[_eid] && MONS[_eid].tier === 'boss')) addQuest('boss');
+      // 正修·功德：降妖积功德（普通+1，精英+3，头目+10）
+      { const _mt = MONS[_eid]; if (typeof addMerit === 'function' && _mt) addMerit(_mt.tier === 'boss' ? 10 : (_mt.tier === 'elite' ? 3 : 1)); }
       // 掉落炼丹材料
-      dropMaterials(node.enemyName);
+      dropMaterials(_eid);
+      // 正魔战场：击杀敌对阵营得阵营声望（正修→正道声望，邪修→魔道声望，散修无）
+      let _facGain = 0;
+      if (currentCombatEvent && currentCombatEvent.isFaction && (state.path === 'zheng' || state.path === 'xie')) {
+        const _fm = MONS[_eid];
+        _facGain = _fm && _fm.tier === 'boss' ? 150 : (_fm && _fm.tier === 'elite' ? 50 : 15);
+        addFactionRep(_facGain);
+      }
+      // 势力专属秘境：击杀守卫大量给本阵营声望（自己的秘境）
+      let _domGain = 0;
+      if (currentCombatEvent && currentCombatEvent.isDomain) {
+        const _dm = MONS[_eid];
+        _domGain = _dm && _dm.tier === 'boss' ? 200 : (_dm && _dm.tier === 'elite' ? 70 : 25);
+        if (inOwnDomain()) addFactionRep(_domGain);   // 只有自己地盘才给声望
+      }
 
       let dropText = "";
+      if (_facGain > 0) dropText += `<br><b style="color:#8b5a2b;">${myFactionName()}声望 +${_facGain}（共 ${myFactionRep()}）</b>`;
+      if (_domGain > 0 && inOwnDomain()) dropText += `<br><b style="color:#8b5a2b;">秘境战功，${myFactionName()}声望 +${_domGain}</b>`;
       if (currentCombatEvent && currentCombatEvent.drop) {
         if (currentCombatEvent.drop === '密令') { 
           if (!state.hasToken) {
@@ -2654,10 +3630,11 @@ function combatTick() {
         }
       }
       
-      // 掉落装备：按档位（普通怪不爆装；精英爆 1 件；头目爆 2 件 + 破境丹）
-      const _m = MONS[node.enemyName];
-      if (_m && _m.tier !== 'normal') {
-         const bases = (currentMap === 'luoxia') ? [
+      // 掉落装备：按档位（普通怪不爆装；精英爆 1 件；头目爆 2 件 + 破境丹；稀有精英爆 1 件且品质更好）
+      const _m = MONS[_eid];
+      const _rare = !!(currentCombatEvent && currentCombatEvent.rare);
+      if ((_m && _m.tier !== 'normal') || _rare) {
+         const bases = (currentMap === 'luoxia' || currentMap === 'battlefield' || currentMap === 'xianmeng' || currentMap === 'xuemo') ? [
             { name: '紫金剑', type:'weapon', atk:35 }, { name: '嗜血冠', type:'head', def:15 },
             { name: '百毒袍', type:'armor', def:25 }, { name: '踏风靴', type:'shoes', hp:150 },
             { name: '毒龙坠', type:'necklace', atk:15 }, { name: '血玉戒', type:'ring', atk:10 }
@@ -2670,8 +3647,8 @@ function combatTick() {
             { name: '玄铁甲', type:'armor', def:10 }, { name: '踏云靴', type:'shoes', hp:50 },
             { name: '灵玉坠', type:'necklace', atk:5 }, { name: '青铜戒', type:'ring', atk:2 }
          ];
-         const qBonus = (_m.tier === 'boss') ? 2 : 0;   // 头目品质更好
-         const nDrop = (_m.tier === 'boss') ? 2 : 1;
+         const qBonus = (_m && _m.tier === 'boss') ? 2 : (_rare ? 2 : 0);   // 头目/稀有精英品质更好
+         const nDrop = (_m && _m.tier === 'boss') ? 2 : 1;
          let names = [];
          for (let di = 0; di < nDrop; di++) {
            const base = bases[Math.floor(Math.random() * bases.length)];
@@ -2686,9 +3663,17 @@ function combatTick() {
          }
       }
       // 击败本图头目 = 通关该图（解锁下一图 + 开启扫荡）
-      if (_m && _m.tier === 'boss' && MAP_BOSS[currentMap] === node.enemyName && !mapCleared(currentMap)) {
+      if (_m && _m.tier === 'boss' && MAP_BOSS[currentMap] === _eid && !mapCleared(currentMap)) {
          clearMap(currentMap);
          dropText += `<br><b style="color:#b8860b;">【${MAPS[currentMap].title}】通关！可开启扫荡。</b>`;
+      }
+      // 通关本图后，隐藏密室显形
+      if (mapCleared(currentMap)) {
+         const _secret = MAPS[currentMap] && MAPS[currentMap].rooms['secret'];
+         if (_secret && _secret.locked) {
+            _secret.locked = false;
+            dropText += `<br><b style="color:#7a4bd1;">✨ 石壁轰然移开，一座【隐藏密室】在本图深处显形！</b>`;
+         }
       }
 
       // 野怪常驻：击杀后先移出房间，按 respawn 时间重新出现
@@ -2796,6 +3781,14 @@ function combatTick() {
           if (playerState.hp <= 0) {
             inCombat = false;
             logCombat(`你被 ${node.enemyName} 击败了！`);
+            // 心魔劫失败：业障反噬（+2），退回主界面，不走历练地图
+            if (currentCombatEvent && currentCombatEvent.isDemon) {
+              setTimeout(() => {
+                state.demerit = (state.demerit || 0) + 2;
+                showModal('心魔反噬', `你被心魔所伤，业障更重（+2）。调养道心后再试。`, '确认', () => { exitCombat(); render(); });
+              }, 500 / combatSpeed);
+              return;
+            }
             setTimeout(() => {
               showModal('战斗失败', `你被${node.enemyName}击败，损失了部分修为。`, '确认', () => {
                 exitCombat(); 
